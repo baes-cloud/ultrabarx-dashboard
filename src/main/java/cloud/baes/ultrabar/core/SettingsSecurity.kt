@@ -44,8 +44,9 @@ object UrlPolicy {
 object SettingsEdit {
     data class Result(val settings: Settings?, val error: String?, val notes: List<String> = emptyList())
 
-    fun apply(old: Settings, edited: Settings, typedToken: String, typedMqttPassword: String): Result {
+    fun apply(old: Settings, edited: Settings, typedToken: String, typedMqttPassword: String, typedPlexToken: String = ""): Result {
         UrlPolicy.problem(edited.haUrl)?.let { return Result(null, it) }
+        UrlPolicy.problem(edited.plexUrl)?.let { return Result(null, it.replace("HA URL", "Plex URL")) }
         val notes = mutableListOf<String>()
         val sameHa = UrlPolicy.host(old.haUrl) == UrlPolicy.host(edited.haUrl)
         val token = when {
@@ -59,7 +60,13 @@ object SettingsEdit {
             sameBroker -> old.mqttPassword
             else -> "".also { if (old.mqttPassword.isNotEmpty()) notes += "Broker changed: MQTT password cleared" }
         }
-        return Result(edited.copy(haUrl = edited.haUrl.trim(), token = token, mqttPassword = mqttPass), null, notes)
+        val samePlex = UrlPolicy.host(old.plexUrl) == UrlPolicy.host(edited.plexUrl)
+        val plexTok = when {
+            typedPlexToken.isNotBlank() -> typedPlexToken.trim()
+            samePlex -> old.plexToken
+            else -> "".also { if (old.plexToken.isNotEmpty()) notes += "Plex server changed: Plex token cleared" }
+        }
+        return Result(edited.copy(haUrl = edited.haUrl.trim(), token = token, mqttPassword = mqttPass, plexUrl = edited.plexUrl.trim(), plexToken = plexTok), null, notes)
     }
 }
 

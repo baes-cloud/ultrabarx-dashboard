@@ -1,6 +1,11 @@
 {
   "ha_url": "http://homeassistant.local:8123",
   "ha_token": "YOUR_LONG_LIVED_ACCESS_TOKEN",
+  "plex_url": "http://plex.local:32400",
+  "plex_token": "",
+  "plex_adb_entity": "media_player.living_room_android_tv",
+  "plex_tv_entity": "media_player.living_room_tv_remote",
+  "plex_play_entity": "media_player.plex_plex_for_android_tv_tv",
   "mqtt_host": "mqtt.local",
   "mqtt_port": 1883,
   "mqtt_user": "ultrabar",

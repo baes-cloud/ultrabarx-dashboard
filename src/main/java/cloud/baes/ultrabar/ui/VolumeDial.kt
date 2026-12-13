@@ -2,7 +2,9 @@ package cloud.baes.ultrabar.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,10 +13,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.E
 import cloud.baes.ultrabar.core.UiState
+import cloud.baes.ultrabar.ha.EntityMap
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -81,8 +84,7 @@ fun VolumeDial(
     val p = LocalPalette.current
     BoxWithConstraints(
         modifier.aspectRatio(1f)
-            .then(if (onClick != null) Modifier.clip(androidx.compose.foundation.shape.CircleShape).tap(onClick = onClick) else Modifier)
-            .alpha(if (dimmed) 0.42f else 1f),
+            .then(if (onClick != null) Modifier.clip(androidx.compose.foundation.shape.CircleShape).tap(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         val d = if (maxWidth < maxHeight) maxWidth else maxHeight
@@ -92,7 +94,9 @@ fun VolumeDial(
         val inner = d - (RING * 2) - d * (STROKE * 2)
         val numberSize = with(density) { (inner * if (text.length >= 3) 0.31f else 0.40f).toSp() }
         val captionSize = with(density) { (d * 0.11f).coerceIn(10.dp, 14.dp).toSp() }
-        val track = p.glassHi
+        // Dimmed dials soften only the arc, never the text, so unjoined rooms stay >= 6.5:1 AA+.
+        val track = if (dimmed) p.glassHi.copy(alpha = 0.45f) else p.glassHi
+        val arcFill = if (dimmed) p.accent.copy(alpha = 0.32f) else p.accent
         Canvas(Modifier.fillMaxSize()) {
             val full = size.minDimension
             val outline = 3.dp.toPx()
@@ -106,7 +110,7 @@ fun VolumeDial(
             val s = Size(r * 2, r * 2)
             drawArc(track, DialMath.composeStart, DialMath.SWEEP, false, tl, s, style = Stroke(stroke, cap = StrokeCap.Round))
             if (pct != null && pct > 0) {
-                drawArc(p.accent, DialMath.composeStart, DialMath.sweep(pct), false, tl, s, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(arcFill, DialMath.composeStart, DialMath.sweep(pct), false, tl, s, style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
         Txt(text, T.reading(numberSize), if (dimmed) p.mute else p.ink)
@@ -123,15 +127,18 @@ private const val STROKE = 0.085f
 
 /**
  * The popup a knob turn brings up over the page: one dial per room, in the same four columns
- * as the room chips on Media. Not joined = dimmed, tap to join. Joined = tap to make the knob
+ * as the room chips on Media. Not joined = muted arc, tap to join. Joined = tap to make the knob
  * move that room alone (outlined); tap it again, or the volume line on now playing, for the whole group.
  */
 @Composable
-fun VolumePopup(ui: UiState, c: Controller, modifier: Modifier = Modifier) {
+fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val room = ui.volumeRoom?.let { E.ROOMS.getOrNull(it) }
-    Column(modifier.clip(Round12).frost(p.glassHi).padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier.clip(Round12).frost(Color(0x94131B1E)).border(1.dp, Color.White.copy(alpha = 0.14f), Round12)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt("Volume", T.headline(16.sp), p.ink)
@@ -141,20 +148,22 @@ fun VolumePopup(ui: UiState, c: Controller, modifier: Modifier = Modifier) {
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             E.ROOMS.forEachIndexed { i, r ->
-                val joined = c.roomJoined(i)
+                val joined = c.roomJoined(i, e)
                 val sel = ui.volumeRoom == i
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(Round10).tap { c.volumeRoomTap(i) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    VolumeDial(c.roomVolume(i)?.let { (it * 100).roundToInt() }, Modifier.weight(1f).padding(top = 2.dp),
+                    VolumeDial(c.roomVolume(i, e)?.let { (it * 100).roundToInt() }, Modifier.weight(1f).padding(top = 2.dp),
                         selected = sel, dimmed = !joined)
                     Txt(r.name, T.label(15.sp), if (joined) p.ink else p.mute)
-                    Txt(when {
-                        !joined -> "join"
-                        sel -> "knob: this room"
-                        else -> "tap to turn alone"
-                    }, T.body(12.sp), if (sel) p.accent else p.mute)
+                    if (sel) {
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 8.dp, vertical = 1.dp)) {
+                            Txt("knob: this room", T.label(11.sp), p.onAccent)
+                        }
+                    } else {
+                        Txt(if (!joined) "tap to join" else "tap to turn alone", T.body(12.sp), p.mute)
+                    }
                 }
             }
         }

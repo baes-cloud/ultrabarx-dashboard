@@ -19,6 +19,19 @@ class ArtBlurTest {
         }
     }
 
+    @Test fun warmOrangePostersClampOutOfOrangeAndBrown() {
+        val out = ArtBlur.tint(0xFFFF7A18.toInt(), surface)
+        val r = (out shr 16) and 255; val g = (out shr 8) and 255; val b = out and 255
+        val mx = maxOf(r, g, b); val mn = minOf(r, g, b)
+        val h = if (mx == mn) 0f else when (mx) {
+            r -> 60f * (((g - b).toFloat() / (mx - mn)) % 6f)
+            g -> 60f * ((b - r).toFloat() / (mx - mn) + 2f)
+            else -> 60f * ((r - g).toFloat() / (mx - mn) + 4f)
+        }.let { if (it < 0f) it + 360f else it }
+        assertTrue("orange poster must not produce orange/brown blur (hue=$h, rgb=#${Integer.toHexString(out)})", h !in 15f..55f)
+        assertTrue("ink contrast on clamped orange: ${ArtBlur.contrast(ink, out)}", ArtBlur.contrast(ink, out) >= 4.5)
+    }
+
     @Test fun blackArtIsDarkerThanTheSurfaceButNotBlack() {
         val out = ArtBlur.process(IntArray(64) { 0xFF000000.toInt() }, 8, 8, surface)[0]
         assertTrue(ArtBlur.luminance(out) < ArtBlur.luminance(surface))

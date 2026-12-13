@@ -47,6 +47,15 @@ class SettingsSecurityTest {
         assertEquals("NEWPW", SettingsEdit.apply(old, old.copy(mqttHost = "other-mqtt.local"), "", "NEWPW").settings!!.mqttPassword)
     }
 
+    @Test fun plexUrlPolicyAndTokenClearingOnHostChange() {
+        val withPlex = old.copy(plexUrl = "http://plex.local:32400", plexToken = "PLEXTOK")
+        assertEquals("PLEXTOK", SettingsEdit.apply(withPlex, withPlex, "", "", "").settings!!.plexToken)
+        assertEquals("", SettingsEdit.apply(withPlex, withPlex.copy(plexUrl = "http://other-plex.local:32400"), "", "", "").settings!!.plexToken)
+        assertEquals("NEWPLEX", SettingsEdit.apply(withPlex, withPlex.copy(plexUrl = "http://other-plex.local:32400"), "", "", "NEWPLEX").settings!!.plexToken)
+        val bad = SettingsEdit.apply(withPlex, withPlex.copy(plexUrl = "http://evil.example.com:32400"), "", "", "")
+        assertNull(bad.settings); assertNotNull(bad.error)
+    }
+
     private class MapVault : PinVault { override var pinHash: String? = null; override var pinSalt: String? = null }
 
     @Test fun pinStoresOnlyASaltedHashAndLocksOut() {

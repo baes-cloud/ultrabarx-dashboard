@@ -86,4 +86,23 @@ class LightPopupTest {
         assertEquals(LightCaps.FLOOR_K, couch.minK)
         assertEquals(6500, couch.maxK)
     }
+
+    @Test fun knobPushTogglesOpenLampAndHoldClosesPopup() = runTest {
+        val (c, ha) = setup()
+        c.selectPage(Page.LIGHTS); c.openLight(HUE_PLAY)
+        c.onModuleEvent(ModuleEvent.Key(cloud.baes.ultrabar.input.Module.KNOB_KEY, 0, true))
+        advanceTimeBy(50)
+        c.onModuleEvent(ModuleEvent.Key(cloud.baes.ultrabar.input.Module.KNOB_KEY, 0, false))
+        advanceTimeBy(50); runCurrent()
+        assertEquals("toggle", ha.calls.last().service)
+        assertEquals("light.hue_play", ha.calls.last().entityId)
+        assertEquals(HUE_PLAY, c.state.value.lightPopup)
+
+        // Hold closes popup.
+        c.onModuleEvent(ModuleEvent.Key(cloud.baes.ultrabar.input.Module.KNOB_KEY, 0, true))
+        advanceTimeBy(700)
+        c.onModuleEvent(ModuleEvent.Key(cloud.baes.ultrabar.input.Module.KNOB_KEY, 0, false))
+        runCurrent()
+        assertNull(c.state.value.lightPopup)
+    }
 }

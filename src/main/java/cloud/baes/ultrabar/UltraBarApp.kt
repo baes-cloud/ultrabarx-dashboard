@@ -54,10 +54,19 @@ class AppGraph(val context: Context) {
         b.thumbs = cloud.baes.ultrabar.browser.Thumbs(java.io.File(context.cacheDir, "thumbs"), cloud.baes.ultrabar.browser.Thumbs::plainFetch, context.resources)
         controller.browser = b
     }
+    /** B14: Plex browser on the TV tab (direct LAN/HTTPS server + Astrion cold-TV wake). */
+    val plex = cloud.baes.ultrabar.plex.PlexBrowser(scope, ha, settings.settings).also { px ->
+        px.thumbs = browser.thumbs
+        controller.plex = px
+    }
     val voice = VoiceSession(scope, ha, AndroidMic(context), { settings.settings.value }, AndroidReplyPlayer(context), Dispatchers.IO).also { v ->
+        val level = v.state.map { it.level }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, 0f)
         browser.voiceSearch = { onText -> v.sttStart(onText) }
         browser.voiceStop = { v.pttStop() }
-        browser.micLevel = v.state.map { it.level }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, 0f)
+        browser.micLevel = level
+        plex.voiceSearch = { onText -> v.sttStart(onText) }
+        plex.voiceStop = { v.pttStop() }
+        plex.micLevel = level
     }
     /** Radar triggers, SenseCube taps and VivoCube presses only show up in the bar's log (B9). */
     val barLog = LogcatReader(context, scope)

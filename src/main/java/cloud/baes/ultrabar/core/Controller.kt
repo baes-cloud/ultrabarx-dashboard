@@ -131,7 +131,7 @@ class Controller(
     val interactions: StateFlow<Long> = _interactions.asStateFlow()
     private val ents: EntityMap get() = ha.entities.value
 
-    private val gestures = KeyGestures(scope, { KeyMap.maxTaps(it, alarmRinging) }, ::onGesture, clock = clock)
+    private val gestures = KeyGestures(scope, { KeyMap.maxTaps(it, keyContext(background = false)) }, ::onGesture, clock = clock)
     /** Keys whose press woke the screensaver: their gesture is swallowed until they go up. */
     private val swallowUntilUp = HashSet<KeyId>()
     /** The key whose hold started push-to-talk, so its release can stop it. */
@@ -153,16 +153,51 @@ class Controller(
 
     val browserOpen: Boolean get() = browser?.isOpen == true && _state.value.page == Page.MEDIA
 
+    /** The Plex browser on the TV page (B14). Set by the app graph and tests; null = no browser. */
+    var plex: cloud.baes.ultrabar.plex.PlexBrowser? = null
+        set(p) {
+            field = p
+            if (p == null) return
+            p.toast = ::toast
+            p.onClosed = { touch() }
+        }
+
+    val plexOpen: Boolean get() = plex?.isOpen == true && _state.value.page == Page.TV
+
     /** Sets tile (at Sets > Newest) or the Library chip (the root). */
     fun openBrowser(at: cloud.baes.ultrabar.browser.Level = cloud.baes.ultrabar.browser.Level.Root) {
         touch()
         val b = browser ?: return
         hideVolume()
+        plex?.hide()
         _state.update { it.copy(page = Page.MEDIA, pickIndex = null, lightPopup = null) }
         b.open(at)
     }
 
     fun closeBrowser() { touch(); browser?.close() }
+
+    /** Opens the Plex browser on the TV page (default: On Deck shelves). */
+    fun openPlex(at: cloud.baes.ultrabar.plex.PlexLevel = cloud.baes.ultrabar.plex.PlexLevel.Shelves()) {
+        touch()
+        val p = plex ?: return
+        hideVolume()
+        browser?.hide()
+        _state.update { it.copy(page = Page.TV, pickIndex = null, lightPopup = null) }
+        p.open(at)
+    }
+
+    fun closePlex() { touch(); plex?.close() }
+
+    private fun keyContext(background: Boolean, id: KeyId? = null): KeyContext {
+        val st = _state.value
+        return KeyContext(
+            page = st.page, pickerOpen = st.pickIndex != null, alarmRinging = alarmRinging, background = background,
+            voicePtt = settings.value.voicePtt, voiceHeld = id != null && voiceKey == id,
+            browserOpen = browserOpen, browserRecent = browser?.recentlyOpen() == true,
+            lightPopupOpen = st.lightPopup != null,
+            plexOpen = plexOpen, plexRecent = plex?.recentlyOpen() == true,
+        )
+    }
 
     init {
         scope.launch { ha.outcomes.collect { o -> if (!o.ok) toast("Didn't work: ${o.call.label ?: describe(o.call)} (${o.error})") } }
@@ -209,7 +244,7 @@ class Controller(
                 touch()
                 gestures.onKey(e)
             }
-            else -> {}
+            is ModuleEvent.Sense -> {}
         }
     }
 
@@ -223,11 +258,12 @@ class Controller(
     private fun onGesture(id: KeyId, g: Gesture, background: Boolean) {
         touch()
         val st = _state.value
-        val ctx = KeyContext(
-            page = st.page, pickerOpen = st.pickIndex != null, alarmRinging = alarmRinging, background = background,
-            voicePtt = settings.value.voicePtt, voiceHeld = voiceKey == id,
-            browserOpen = browserOpen, browserRecent = browser?.recentlyOpen() == true,
-        )
+        // Hardware keys never fire HA actions behind the Settings screen or PIN pad.
+        if ((st.settingsOpen || st.pin != null) && !background) {
+            if (voiceKey == id && g == Gesture.HoldEnd) voiceStop()
+            return
+        }
+        val ctx = keyContext(background, id)
         when (val a = KeyMap.map(id, g, ctx)) {
             BarAction.None -> {}
             BarAction.PlayPause -> playPause()
@@ -252,6 +288,13 @@ class Controller(
             BarAction.BrowserClose -> closeBrowser()
             BarAction.BrowserReopen -> { hideVolume(); _state.update { it.copy(pickIndex = null) }; browser?.reopen() }
             BarAction.VoiceSearchStart -> { voiceKey = id; browser?.startVoiceSearch() }
+            BarAction.LightToggle -> st.lightPopup?.let { toggleLamp(it) }
+            BarAction.LightClose -> closeLight()
+            BarAction.PlexPush -> plex?.push()
+            BarAction.PlexBack -> plex?.back()
+            BarAction.PlexClose -> closePlex()
+            BarAction.PlexReopen -> { hideVolume(); _state.update { it.copy(pickIndex = null) }; plex?.reopen() }
+            BarAction.PlexVoiceSearchStart -> { voiceKey = id; plex?.startVoiceSearch() }
         }
     }
 
@@ -278,6 +321,7 @@ class Controller(
     private fun onRotate(delta: Int, background: Boolean) {
         val st = _state.value
         if (alarmRinging) return
+        if ((st.settingsOpen || st.pin != null) && !background) return
         if (st.pickIndex != null && !background) {
             val n = E.MIXES.size
             _state.update { it.copy(pickIndex = ((st.pickIndex + delta) % n + n) % n) }
@@ -291,7 +335,7 @@ class Controller(
             Page.CLIMATE -> setpointStep(delta)
             Page.BLINDS -> blindStep(delta)
             Page.LIGHTS -> if (st.lightPopup != null) lightPopupStep(delta) else lightStep(delta)
-            Page.TV -> if (tvKnobIsSonos()) popupVolumeStep(delta) else tvVolumeStep(delta)
+            Page.TV -> if (plexOpen && !st.volumeShown) plex!!.turn(delta) else if (tvKnobIsSonos()) popupVolumeStep(delta) else tvVolumeStep(delta)
         }
     }
 
@@ -342,6 +386,7 @@ class Controller(
     private fun sleep(off: Boolean) {
         hideVolume()
         browser?.clear()
+        plex?.clear()
         _state.update { it.copy(screensaver = true, screenOff = off || it.screenOff, page = Page.MEDIA, pickIndex = null, lightPopup = null) }
     }
 
@@ -370,6 +415,14 @@ class Controller(
                 p == Page.MEDIA && from == Page.MEDIA -> if (b.isOpen) b.close()
                 from == Page.MEDIA -> b.hide()
                 p == Page.MEDIA -> b.showIfHidden()
+            }
+        }
+        plex?.let { px ->
+            when {
+                // The TV tab while the Plex browser shows closes it (kept 2 min for the knob hold).
+                p == Page.TV && from == Page.TV -> if (px.isOpen) px.close()
+                from == Page.TV -> px.hide()
+                p == Page.TV -> px.showIfHidden()
             }
         }
         _state.update { it.copy(page = p, pickIndex = null, lightPopup = if (p == it.page) it.lightPopup else null) }
@@ -474,7 +527,8 @@ class Controller(
         touch()
         hideVolume()
         browser?.close()
-        _state.update { it.copy(page = Page.MEDIA, pickIndex = it.lastMix ?: 0) }
+        plex?.close()
+        _state.update { it.copy(page = Page.MEDIA, pickIndex = it.lastMix ?: 0, lightPopup = null) }
     }
 
     fun closePlaylists() = _state.update { it.copy(pickIndex = null) }
@@ -486,8 +540,8 @@ class Controller(
         toast("Playing ${mix.name}")
     }
 
-    fun roomJoined(i: Int): Boolean {
-        val members = ents[E.PLAYER]?.attrStringList("group_members").orEmpty()
+    fun roomJoined(i: Int, e: EntityMap = ents): Boolean {
+        val members = e[E.PLAYER]?.attrStringList("group_members").orEmpty()
         return E.ROOMS[i].player in members
     }
 
@@ -511,7 +565,7 @@ class Controller(
     fun clubVolumePct(): Int? = (_state.value.volume ?: ents[E.PLAYER]?.attrDouble("volume_level"))?.let { (it * 100).roundToInt() }
 
     /** Room [i]'s own volume 0..1: the value being dialled in, else HA's. */
-    fun roomVolume(i: Int): Double? = _state.value.roomVolumes[i] ?: ents[E.ROOMS[i].player]?.attrDouble("volume_level")
+    fun roomVolume(i: Int, e: EntityMap = ents): Double? = _state.value.roomVolumes[i] ?: e[E.ROOMS[i].player]?.attrDouble("volume_level")
 
     private var popupJob: Job? = null
 
@@ -701,7 +755,15 @@ class Controller(
         }
     }
 
-    fun toggleLamp(i: Int) { val l = E.LAMPS[i]; touch(); call("light", "toggle", l.light, l.name) }
+    fun toggleLamp(i: Int) {
+        val l = E.LAMPS[i]
+        touch()
+        if (_state.value.lightPopup == i) {
+            lightSendJob?.cancel()
+            _state.update { it.copy(lightEdit = LightEdit()) }
+        }
+        call("light", "toggle", l.light, l.name)
+    }
 
     // Light popup (B8) -----------------------------------------------------------------------
     //

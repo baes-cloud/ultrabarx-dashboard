@@ -24,6 +24,8 @@ data class AlertAction(
     val entity: String? = null,
     val holdMs: Long = 0,
     val dismisses: Boolean = false,
+    /** Visually secondary (outlined/subtle) so it never competes with the primary action. */
+    val secondary: Boolean = false,
 )
 
 /**
@@ -123,7 +125,7 @@ object Alerts {
                 val open = e[E.FRONT_DOOR_OPEN]?.isOn == true
                 val actions = buildList {
                     if (!open) add(AlertAction("Lock it", button = E.LOCK_BUTTON, dismisses = true))
-                    add(AlertAction("Keep unlocked", service = "input_boolean.turn_on", entity = E.KEEP_UNLOCKED, dismisses = true))
+                    add(AlertAction("Keep unlocked", service = "input_boolean.turn_on", entity = E.KEEP_UNLOCKED, dismisses = true, secondary = true))
                 }
                 add(Alert("door", "door@$since", Severity.WARNING, "Front door unlocked",
                     "Unlocked for $min min" + if (open) " · door is open, close it first" else "",

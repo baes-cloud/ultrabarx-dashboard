@@ -88,11 +88,13 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    /** Emulator keyboard as DotKey/KnobKey; off while Settings is open so typing works. */
+    /** Emulator keyboard as DotKey/KnobKey; off while Settings or Plex search is open so typing works. */
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val g = graph
-        if (!g.controller.state.value.settingsOpen && g.keyboard.handle(event)) return true
+        val typing = g.controller.state.value.settingsOpen ||
+            (g.plex.isOpen && g.plex.state.value.level is cloud.baes.ultrabar.plex.PlexLevel.Search)
+        if (!typing && g.keyboard.handle(event)) return true
         return super.dispatchKeyEvent(event)
     }
 }

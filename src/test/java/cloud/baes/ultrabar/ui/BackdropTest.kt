@@ -64,4 +64,14 @@ class BackdropTest {
         val d = ArtBlur.dominant(IntArray(64) { if (it < 16) 0xFF2060E0.toInt() else 0xFF101010.toInt() })!!
         assertTrue((d and 255) > ((d shr 16) and 255))
     }
+
+    @Test fun b14AlertsHaloDotAndHoldFillMeetAaa() {
+        // AAA AlertCard ALARM (#FFFFFF on #8E1F31) and INFO (#12201E on #8FB3A2 / #A3BBAE).
+        check("alarm fg on #8E1F31", 0xFFFFFFFF.toInt(), 0xFF8E1F31.toInt(), 7.0)
+        check("info fg on #8FB3A2", 0xFF12201E.toInt(), 0xFF8FB3A2.toInt(), 7.0)
+        check("info fg on #A3BBAE", 0xFF12201E.toInt(), 0xFFA3BBAE.toInt(), 7.0)
+        // BÆO Apps dot halo (#8CBDB5 on #161A1C) and HoldButton crimson fill (#EDF2EF on #8E1F31).
+        check("BÆO ok dot on dark halo", c(p.ok), 0xFF161A1C.toInt(), 7.0)
+        check("HoldButton ink on crimson fill", c(p.ink), 0xFF8E1F31.toInt(), 7.0)
+    }
 }

@@ -67,14 +67,29 @@ data class Settings(
     val cubeLayers: Boolean = true,
     /** Hold the Door card to let in (still only within 60 s of a ring, and HA checks again). */
     val cubeLetIn: Boolean = true,
+    /** B14: Plex Media Server on the LAN (or https) for the TV tab browser. */
+    val plexUrl: String = DEFAULT_PLEX_URL,
+    /** Optional X-Plex-Token (blank works on an open LAN). Never shown again; cleared on host change. */
+    val plexToken: String = "",
+    /** Android TV ADB bridge entity for cold-TV wake + Plex deep link. */
+    val plexAdbEntity: String = DEFAULT_PLEX_ADB,
+    /** Android TV Remote entity to wake the TV from standby before ADB responds. */
+    val plexTvEntity: String = DEFAULT_PLEX_TV,
+    /** HA Plex client entity fallback when no ADB entity is configured. */
+    val plexPlayEntity: String = DEFAULT_PLEX_PLAY,
 ) {
     val haConfigured: Boolean get() = haUrl.isNotBlank() && token.isNotBlank()
     /** Never in demo mode, so an emulator never publishes a fake page to the real HA. */
     val mqttActive: Boolean get() = mqttEnabled && !demo && mqttHost.isNotBlank() && mqttUser.isNotBlank() && mqttPassword.isNotBlank()
+    val plexConfigured: Boolean get() = plexUrl.isNotBlank()
 
     companion object {
         const val DEFAULT_PIPELINE = "Piks (local)"
         const val DEFAULT_CUBE_SERIAL = ""
+        const val DEFAULT_PLEX_URL = ""
+        const val DEFAULT_PLEX_ADB = ""
+        const val DEFAULT_PLEX_TV = ""
+        const val DEFAULT_PLEX_PLAY = ""
         /** Optional fallback pipeline id if HA will not list pipelines; leave empty to require discovery. */
         const val PIKS_LOCAL_ID = ""
 
@@ -172,6 +187,11 @@ class SettingsStore(private val context: Context) {
             cubeSerial = (prefs.getString("cube_serial", d.cubeSerial) ?: d.cubeSerial).ifBlank { d.cubeSerial },
             cubeLayers = prefs.getBoolean("cube_layers", d.cubeLayers),
             cubeLetIn = prefs.getBoolean("cube_let_in", d.cubeLetIn),
+            plexUrl = prefs.getString("plex_url", d.plexUrl) ?: d.plexUrl,
+            plexToken = prefs.getString("plex_token", "") ?: "",
+            plexAdbEntity = prefs.getString("plex_adb_entity", d.plexAdbEntity) ?: d.plexAdbEntity,
+            plexTvEntity = prefs.getString("plex_tv_entity", d.plexTvEntity) ?: d.plexTvEntity,
+            plexPlayEntity = prefs.getString("plex_play_entity", d.plexPlayEntity) ?: d.plexPlayEntity,
         )
     }
 
@@ -200,6 +220,11 @@ class SettingsStore(private val context: Context) {
             putString("cube_serial", s.cubeSerial.trim().uppercase(java.util.Locale.ROOT))
             putBoolean("cube_layers", s.cubeLayers)
             putBoolean("cube_let_in", s.cubeLetIn)
+            putString("plex_url", s.plexUrl.trim())
+            putString("plex_token", s.plexToken.trim())
+            putString("plex_adb_entity", s.plexAdbEntity.trim())
+            putString("plex_tv_entity", s.plexTvEntity.trim())
+            putString("plex_play_entity", s.plexPlayEntity.trim())
         }.apply()
         _settings.value = read()
     }
@@ -243,6 +268,22 @@ class SettingsStore(private val context: Context) {
             }
             str("cube_serial")?.takeIf { Regex("[0-9A-Fa-f]{16}").matches(it) }?.let { s = s.copy(cubeSerial = it.uppercase(java.util.Locale.ROOT)) }
             o["keyboard_modules"]?.let { s = s.copy(keyboardModules = (it as? JsonPrimitive)?.contentOrNull == "true") }
+            val pUrl = str("plex_url")
+            val pTok = str("plex_token")
+            if (!pUrl.isNullOrBlank()) {
+                val why = UrlPolicy.problem(pUrl)
+                if (why == null) {
+                    val same = UrlPolicy.host(s.plexUrl) == UrlPolicy.host(pUrl)
+                    s = s.copy(plexUrl = pUrl, plexToken = when {
+                        !pTok.isNullOrBlank() -> pTok
+                        same -> s.plexToken
+                        else -> ""
+                    })
+                } else Log.w("UltraBar", "import.json Plex URL refused: $why")
+            }
+            str("plex_adb_entity")?.let { s = s.copy(plexAdbEntity = it) }
+            str("plex_tv_entity")?.let { s = s.copy(plexTvEntity = it) }
+            str("plex_play_entity")?.let { s = s.copy(plexPlayEntity = it) }
             save(s)
             Log.i("UltraBar", "import.json applied (url+token: ${!url.isNullOrBlank() && !tok.isNullOrBlank()}, mqtt login: ${!mUser.isNullOrBlank() && !mPass.isNullOrEmpty()})")
         } catch (e: Exception) {

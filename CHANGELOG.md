@@ -2,6 +2,23 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.0
+
+### New features
+- **TV-tab Plex Browser (Astrion remote parity):** Full horizontal Plex browser inside the TV tab leaving Now Playing pinned on the right. Includes **On Deck**, **New TV**, **Added TV**, and **Added Movies** shelves; auto-discovered **Movies / TV / MTV** libraries with **A-Z**, **Recently added**, and **Unwatched** filters plus automatic pagination; watched checkmarks and Resume pills; TV show drill-down auto-selecting the first unwatched season with 16:9 episode still cards; live typed **and** Whisper voice STT search grouped by Movies, TV shows, Episodes, and MTV; and cold-TV wake + CEC One Touch Play + Plex Android TV deep-link playback (with HA `media_player.play_media` fallback).
+
+### Visual & UX upgrades
+- **Smoked frosted Light Control Popup:** Deep smoked glass modal with specular rim, tappable lamp tile to turn lights on/off inside the popup, dark recessed brightness track, active colour label + toned domed-glass colour orbs with double-ring + centered checkmark badge, Warm/4000K/Cool labels on the white Kelvin strip, and high-contrast dark-core slider thumbs.
+- **Tabbed horizontal Settings:** Replaces the narrow 6-column vertical scroll with a 7-tab pill bar (`Home Assistant`, `Bar & Display`, `Voice & TV`, `Plex`, `MQTT`, `VivoCube`, `Apps`), full-width 2-column canvas with zero clipping, split-row `✓ ON` / `OFF` toggles, readable `1m | 3m | 5m | 10m | Off` screensaver pills, and a Hardware Status card.
+- **AAA Alert Cards (left 2/3, leaving Now Playing pinned):** High-contrast deep Sea-glass crimson gradient (`8.78:1` AAA) for Water leak / Intruder alerts and Mist gradient (`8.09:1` AAA) for Washing's done with leading vector icon badges, visually differentiated secondary `"Keep unlocked"` button, and passive INFO alerts stacked below Volume/Light popups so laundry never blocks volume or dimming.
+- **Redesigned VivoCube 240 x 240 cards:** Colour-coded full-width alert banners (crimson `ALERT · LEAK` with water drop, gold `SECURITY` with padlock, accent `LAUNDRY` with washer), radial washes, `16 px` `"Tap to dismiss"` footers, lifted `#C6D0CD` mute tone, and a rounded top-corner event band with a luminous sea-glass lip on the Idle card.
+
+### Reliability, contrast & safety fixes
+- **Live VolumePopup recomposition:** Passes `EntityMap` into `VolumePopup` so room dials stay live as Home Assistant updates volume and group membership; removes double-dimming alpha on unjoined dials and highlights `"knob: this room"` in a high-contrast accent pill.
+- **Hardware input lockout behind Settings & PIN:** Blocks KnobKey/DotKey actions from firing live HA calls while Settings or the PIN pad is open; maps KnobKey push inside LightPopup to toggle lamp power and hold to close; context-aware multi-tap caps eliminate multi-tap delay in single-tap popups.
+- **VivoCube over-budget layer switching & leak reserve:** Ensures paired `:7431` zero-upload layer switches (`Door`, `Alarm`, `Washer`, `Done`, `Idle`) continue working even when upload budget is paused, diffs Idle uploads against only the 1 rendered calendar event, and reserves the final 5 uploads for urgent alerts.
+- **Safety & palette polish:** Converts Work Alarm `Stop` to a 1.2 s hold button matching `"hold stops"`; adds a dark `#161A1C` halo ring around the BÆO status dot on Apps (`8.94:1`) plus an offline cloud icon; fixes `HoldButton` mid-hold contrast with deep crimson fill; clamps warm orange movie posters out of caramel-brown in `ArtBlur`; adds a semantic dark harbour video fallback poster.
+
 ## v1.0.0
 
 First public release of the custom Kotlin + Jetpack Compose dashboard for the Sanytron UltraBar X CoreBar, KnobKey, DotKey, SenseCube, and VivoCube.

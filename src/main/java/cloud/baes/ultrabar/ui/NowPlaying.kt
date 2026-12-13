@@ -71,7 +71,7 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
     val playing = state == "playing"
     val title = mp?.attrString("media_title")
     val artist = if (video) videoSubtitle(mp) else mp?.attrString("media_artist") ?: mp?.attrString("media_album_name")
-    val rooms = E.ROOMS.indices.filter { c.roomJoined(it) }.map { E.ROOMS[it].name to c.roomVolume(it)?.let { v -> (v * 100).roundToInt() } }
+    val rooms = E.ROOMS.indices.filter { c.roomJoined(it, e) }.map { E.ROOMS[it].name to c.roomVolume(it, e)?.let { v -> (v * 100).roundToInt() } }
     val knobOnGroup = ui.volumeShown && ui.volumeRoom == null
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -90,9 +90,10 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
         if (art != null) Image(art.blurred, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High, alpha = 0.9f)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.35f to Color.Transparent)))
         Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            // No picture from HA: the art chain (mix cover, a Sets album or DJ photo by name), else the generated tile (B10).
+            // No picture from HA: video gets a dark harbour poster fallback; music uses the art chain.
             val b = c.browser
-            if (art == null && b != null && title != null) ArtImage(b, cloud.baes.ultrabar.browser.ArtReq.Titled(listOfNotNull(artist, title).joinToString(" - ")), Modifier.fillMaxHeight().aspectRatio(artShape))
+            if (art == null && video) VideoFallbackPoster(title ?: "TV", Modifier.fillMaxHeight().aspectRatio(artShape))
+            else if (art == null && b != null && title != null) ArtImage(b, cloud.baes.ultrabar.browser.ArtReq.Titled(listOfNotNull(artist, title).joinToString(" - ")), Modifier.fillMaxHeight().aspectRatio(artShape))
             else ArtTile(art, Modifier.fillMaxHeight().aspectRatio(artShape), title ?: "Club")
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
@@ -147,6 +148,19 @@ fun videoSubtitle(mp: cloud.baes.ultrabar.ha.EntityState?): String? {
 fun ArtTile(art: ArtImages?, modifier: Modifier = Modifier, title: String = "Club") {
     if (art != null) Image(art.sharp, null, modifier.clip(Round10), contentScale = ContentScale.Crop)
     else GeneratedTile(title, modifier.clip(Round10))
+}
+
+/** Semantic 2:3 dark harbour poster placeholder when TV/Plex video has no artwork yet. */
+@Composable
+private fun VideoFallbackPoster(title: String, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Box(
+        modifier.clip(Round10).background(Brush.verticalGradient(listOf(Color(0xFF213F4D), Color(0xFF16242B))))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), Round10),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(BarIcons.tv["Plex"] ?: BarIcons.tv["TV on"]!!, null, Modifier.size(40.dp), tint = p.accent.copy(alpha = 0.72f))
+    }
 }
 
 /** Where the player's art comes from: HA's picture, else the bundled cover of the mix playing. */

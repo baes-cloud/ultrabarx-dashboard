@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -60,9 +61,11 @@ fun Txt(text: String, style: TextStyle, color: Color, modifier: Modifier = Modif
 }
 
 /** Plain click with no ripple (the bar's touch is slow; a ripple only adds lag). */
-fun Modifier.tap(enabled: Boolean = true, onClick: () -> Unit): Modifier = this.clickable(
-    interactionSource = MutableInteractionSource(), indication = null, enabled = enabled, onClick = onClick,
-)
+fun Modifier.tap(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
+    this.clickable(
+        interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick,
+    )
+}
 
 enum class ChipLook { PLAIN, SELECTED, LIT, ACCENT, WARN, OFF }
 
@@ -79,10 +82,12 @@ object Sz {
 /** Tap with no ripple, plus an optional long press (light popups). */
 fun Modifier.tapOrHold(enabled: Boolean = true, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) tap(enabled, onClick)
-    else this.combinedClickable(
-        interactionSource = MutableInteractionSource(), indication = null, enabled = enabled,
-        onClick = onClick, onLongClick = onLongClick,
-    )
+    else composed {
+        this.combinedClickable(
+            interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled,
+            onClick = onClick, onLongClick = onLongClick,
+        )
+    }
 
 /**
  * The tile glyph (B8): one big icon, about the tile's height, bleeding off the top-right corner
@@ -197,7 +202,8 @@ fun HoldButton(
                 }
             },
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(p.blush))
+        // Deep Sea-glass crimson fill keeps #EDF2EF ink above 8:1 AAA throughout the hold.
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(Color(0xFF8E1F31)))
         if (icon != null) TileGlyph(icon, p.ink)
         Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 9.dp)) {
             Txt(title, T.label(Sz.title), p.ink, minSize = Sz.titleMin)

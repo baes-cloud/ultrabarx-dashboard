@@ -41,7 +41,7 @@ class HaHub(
 ) : HaApi {
     private val current = MutableStateFlow(initial)
     val currentApi: StateFlow<HaApi> = current.asStateFlow()
-    private var key: Triple<Boolean, String, String>? = null
+    private var key: List<Any>? = null
 
     override val connection: StateFlow<ConnState> =
         current.flatMapLatest { it.connection }.stateIn(scope, SharingStarted.Eagerly, initial.connection.value)
@@ -55,7 +55,8 @@ class HaHub(
     }
 
     fun configure(s: Settings) {
-        val k = Triple(s.demo, s.haUrl.trim(), s.token.trim())
+        val extras = listOf(s.plexAdbEntity.trim(), s.plexTvEntity.trim(), s.plexPlayEntity.trim()).filter { it.isNotBlank() }
+        val k = listOf(s.demo, s.haUrl.trim(), s.token.trim(), extras)
         if (k == key) return
         key = k
         val next: HaApi = when {
@@ -63,7 +64,7 @@ class HaHub(
             s.haConfigured -> HaClient(
                 baseUrl = s.haUrl.trim(),
                 token = s.token.trim(),
-                watchIds = E.WATCH,
+                watchIds = E.WATCH + extras,
                 cache = cacheDir?.let { FileEntityCache(File(it, "entities.json")) },
             )
             else -> NoHa()

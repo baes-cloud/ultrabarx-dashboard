@@ -146,4 +146,58 @@ class InfoCubeTest {
         assertEquals(2, t.uploads.size)
         assertTrue(cube.status.value.line.contains("not on Wi-Fi"))
     }
+
+    @Test fun pairedOverBudgetStillSwitchesStaticLayers() = runTest {
+        val ha = DemoHa(emptyMap()).apply {
+            set(E.ALARM_RINGING, "off"); set(E.ALARM_SNOOZE_TIMER, "idle"); set(E.WASHER_DONE, "off")
+            set(E.CUBE_LET_IN, "off"); set(E.CUBE_ALARM_STOP, "off")
+        }
+        val t = FakeTransport(paired = true)
+        val guard = LeakGuard(budget = 1)
+        val cube = InfoCube(backgroundScope, ha, MutableStateFlow(Settings(demo = false, cubeSerial = "0000000000000001")), t, guard, render = { blank },
+            clock = { now }, zone = { zone }, audit = { audit += it }, live = { true })
+        cube.reconcile()
+        assertEquals(1, t.uploads.size)
+        cube.setEventsForTest(listOf(CalEvent(now + 60_000, now + 120_000, false, "Standup")))
+        ring(ha, 1_000); now += 3_000
+        cube.reconcile()
+        assertEquals(1, t.uploads.size)
+        assertEquals(CardKind.DOOR.layer, t.layers.last())
+        assertEquals(CardKind.DOOR, cube.shown?.kind)
+    }
+
+    @Test fun unrenderedSecondCalendarEventDoesNotUpload() = runTest {
+        val (_, t, cube) = setup(true, backgroundScope)
+        val e1 = CalEvent(now + 3_600_000, now + 7_200_000, false, "First meeting")
+        val e2 = CalEvent(now + 10_000_000, now + 13_600_000, false, "Second meeting")
+        cube.setEventsForTest(listOf(e1, e2))
+        cube.reconcile()
+        assertEquals(1, t.uploads.size)
+        now += 5_000
+        cube.setEventsForTest(listOf(e1, e2.copy(title = "Changed second meeting")))
+        cube.reconcile()
+        assertEquals(1, t.uploads.size)
+    }
+
+    @Test fun reservesLastFiveUploadsForAlerts() = runTest {
+        val ha = DemoHa(emptyMap()).apply {
+            set(E.ALARM_RINGING, "off"); set(E.ALARM_SNOOZE_TIMER, "idle"); set(E.WASHER_DONE, "off")
+        }
+        val t = FakeTransport(paired = true)
+        val guard = LeakGuard(budget = 10)
+        repeat(5) { guard.counted() }
+        val cube = InfoCube(backgroundScope, ha, MutableStateFlow(Settings(demo = false, cubeSerial = "0000000000000001")), t, guard, render = { blank },
+            clock = { now }, zone = { zone }, live = { true })
+        cube.reconcile()
+        assertEquals(1, t.uploads.size)
+        now += 5_000
+        cube.setEventsForTest(listOf(CalEvent(now + 60_000, now + 120_000, false, "Routine")))
+        cube.reconcile()
+        assertEquals(1, t.uploads.size)
+        now += 5_000
+        ha.setAt(E.LEAK, "on", now)
+        cube.reconcile()
+        assertEquals(2, t.uploads.size)
+        assertEquals(CardKind.ALERT, cube.shown?.kind)
+    }
 }

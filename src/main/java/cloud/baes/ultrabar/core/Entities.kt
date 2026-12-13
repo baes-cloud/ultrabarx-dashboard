@@ -110,6 +110,10 @@ object E {
     )
     const val TV_ON = "button.ultrabar_tv_on"
     const val TV_PLEX = "button.ultrabar_tv_plex"
+    /** Cold-TV wake + Plex deep link entities (configured in Settings or import.json). */
+    const val PLEX_ADB = "media_player.living_room_android_tv"
+    const val PLEX_TV = "media_player.living_room_tv_remote"
+    const val PLEX_PLAY = "media_player.plex_plex_for_android_tv_tv"
 
     // Door lock: lock by tap (package button), unlock only by an on-screen hold (lock.unlock).
     const val LOCK = "lock.front_door"
@@ -184,6 +188,7 @@ object E {
             addAll(WORK_ALARMS); add(WORK_ALARMS_ENABLED); add(WORK_ALARMS_OFF_TODAY); add(PHONE_NEXT_ALARM)
             add(CUBE_LET_IN); add(CUBE_ALARM_STOP)
             addAll(VIDEO_PLAYERS)
+            add(PLEX_ADB); add(PLEX_TV)
             addAll(MA_PLAYERS)
         }
     }

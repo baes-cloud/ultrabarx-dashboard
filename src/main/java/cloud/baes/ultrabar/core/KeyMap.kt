@@ -35,6 +35,15 @@ sealed interface BarAction {
     data object BrowserReopen : BarAction
     /** Small top hold while the browser is open: speech to text into the browser's search. */
     data object VoiceSearchStart : BarAction
+    /** Light popup (B14): knob push toggles the open lamp, hold closes. */
+    data object LightToggle : BarAction
+    data object LightClose : BarAction
+    /** Plex browser on TV (B14): knob push opens/plays, double = back, hold = close / reopen. */
+    data object PlexPush : BarAction
+    data object PlexBack : BarAction
+    data object PlexClose : BarAction
+    data object PlexReopen : BarAction
+    data object PlexVoiceSearchStart : BarAction
 }
 
 /** What the map needs to know about the bar right now. */
@@ -52,6 +61,12 @@ data class KeyContext(
     val browserOpen: Boolean = false,
     /** The browser was open in the last 2 minutes (knob hold on Media reopens it). */
     val browserRecent: Boolean = false,
+    /** The light popup is open on Lights (B14). */
+    val lightPopupOpen: Boolean = false,
+    /** The Plex browser is showing on TV (B14). */
+    val plexOpen: Boolean = false,
+    /** The Plex browser was open in the last 2 minutes (knob hold on TV reopens it). */
+    val plexRecent: Boolean = false,
 )
 
 /**
@@ -83,6 +98,14 @@ object KeyMap {
         else -> 1
     }
 
+    /** Context-aware tap cap so single-tap popups (picker, light popup) and 2-tap browsers respond faster. */
+    fun maxTaps(id: KeyId, ctx: KeyContext): Int = when {
+        id.module == Module.KNOB_KEY && ctx.alarmRinging -> 1
+        id.module == Module.KNOB_KEY && !ctx.background && (ctx.pickerOpen || (ctx.lightPopupOpen && ctx.page == Page.LIGHTS)) -> 1
+        id.module == Module.KNOB_KEY && !ctx.background && ((ctx.browserOpen && ctx.page == Page.MEDIA) || (ctx.plexOpen && ctx.page == Page.TV)) -> 2
+        else -> maxTaps(id, ctx.alarmRinging)
+    }
+
     fun map(id: KeyId, g: Gesture, ctx: KeyContext): BarAction = when (id.module) {
         Module.KNOB_KEY -> knob(g, ctx)
         Module.DOT_KEY -> dot(id.key, g, ctx)
@@ -100,6 +123,11 @@ object KeyMap {
             Gesture.Hold -> BarAction.ClosePlaylists
             Gesture.HoldEnd -> BarAction.None
         }
+        if (ctx.lightPopupOpen && ctx.page == Page.LIGHTS && !ctx.background) return when (g) {
+            is Gesture.Tap -> BarAction.LightToggle
+            Gesture.Hold -> BarAction.LightClose
+            Gesture.HoldEnd -> BarAction.None
+        }
         if (ctx.browserOpen && ctx.page == Page.MEDIA && !ctx.background) return when (g) {
             is Gesture.Tap -> when (g.count) {
                 1 -> BarAction.BrowserPush
@@ -109,7 +137,17 @@ object KeyMap {
             Gesture.Hold -> BarAction.BrowserClose
             Gesture.HoldEnd -> BarAction.None
         }
+        if (ctx.plexOpen && ctx.page == Page.TV && !ctx.background) return when (g) {
+            is Gesture.Tap -> when (g.count) {
+                1 -> BarAction.PlexPush
+                2 -> BarAction.PlexBack
+                else -> BarAction.None
+            }
+            Gesture.Hold -> BarAction.PlexClose
+            Gesture.HoldEnd -> BarAction.None
+        }
         if (g == Gesture.Hold && ctx.browserRecent && ctx.page == Page.MEDIA && !ctx.background) return BarAction.BrowserReopen
+        if (g == Gesture.Hold && ctx.plexRecent && ctx.page == Page.TV && !ctx.background) return BarAction.PlexReopen
         return when (g) {
             is Gesture.Tap -> when (g.count) {
                 1 -> BarAction.PlayPause
@@ -132,6 +170,7 @@ object KeyMap {
             Gesture.Hold -> when {
                 !ctx.voicePtt -> BarAction.TvOn
                 ctx.browserOpen && ctx.page == Page.MEDIA && !ctx.background -> BarAction.VoiceSearchStart
+                ctx.plexOpen && ctx.page == Page.TV && !ctx.background -> BarAction.PlexVoiceSearchStart
                 else -> BarAction.VoiceStart
             }
             Gesture.HoldEnd -> if (ctx.voiceHeld) BarAction.VoiceStop else BarAction.None

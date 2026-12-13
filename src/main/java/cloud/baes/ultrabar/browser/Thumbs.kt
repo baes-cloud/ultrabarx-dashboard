@@ -46,8 +46,9 @@ class Thumbs(
             return s
         }
 
-        /** Cache key: HA's rotating `token=` dropped, MA's size param kept (it is part of the image). */
-        fun key(url: String, w: Int, h: Int): String = url.replace(Regex("([?&])token=[^&]*&?"), "$1").trimEnd('?', '&') + "@${w}x$h"
+        /** Cache key: HA's rotating `token=` and Plex's `X-Plex-Token=` dropped, size params kept. */
+        fun key(url: String, w: Int, h: Int): String =
+            url.replace(Regex("([?&])(token|X-Plex-Token)=[^&]*&?"), "$1").trimEnd('?', '&') + "@${w}x$h"
 
         fun sha1(s: String): String = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 

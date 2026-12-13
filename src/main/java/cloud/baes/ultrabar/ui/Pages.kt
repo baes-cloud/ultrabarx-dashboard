@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -81,9 +82,9 @@ fun MediaPage(e: EntityMap, ui: UiState, c: Controller) {
         if (ui.pickIndex == null) {
             Row(Modifier.fillMaxWidth().weight(0.72f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                 E.ROOMS.forEachIndexed { i, r ->
-                    val joined = c.roomJoined(i)
+                    val joined = c.roomJoined(i, e)
                     // Joined: the room's own volume as the second line (B8 option G).
-                    val vol = c.roomVolume(i)?.let { v -> (v * 100).roundToInt() }
+                    val vol = c.roomVolume(i, e)?.let { v -> (v * 100).roundToInt() }
                     Chip(r.name, Modifier.weight(1f).fillMaxHeight(), sub = if (joined) (vol?.let { v -> "vol $v" } ?: "joined") else "join",
                         look = if (joined) ChipLook.SELECTED else ChipLook.PLAIN, icon = BarIcons.speaker) { c.toggleRoom(i) }
                 }
@@ -287,6 +288,12 @@ fun LightsPage(e: EntityMap, ui: UiState, c: Controller) {
 
 @Composable
 fun TvPage(e: EntityMap, ui: UiState, c: Controller, settings: Settings = Settings()) {
+    val px = c.plex
+    val ps = px?.state?.collectAsState()?.value
+    if (px != null && ps != null && ps.open && ui.pickIndex == null) {
+        PlexPanel(px, ps, c)
+        return
+    }
     val tvOn = e[E.TV]?.state.let { it != null && it != "off" && it != "unavailable" && it != "standby" }
     val lock = e[E.LOCK]?.state
     val auto = e[E.AUTOMATIONS]?.isOn == true
@@ -294,9 +301,16 @@ fun TvPage(e: EntityMap, ui: UiState, c: Controller, settings: Settings = Settin
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
             E.TV_ACTIONS.forEachIndexed { i, a ->
                 val lit = i == 0 && tvOn
+                val isPlex = a.name == "Plex"
                 Chip(a.name, Modifier.weight(1f).fillMaxHeight(),
-                    sub = if (i == 0) (if (tvOn) "knob: ${settings.tvVolumeTarget.short}" else "off") else null,
-                    look = if (lit) ChipLook.LIT else ChipLook.PLAIN, icon = BarIcons.tv[a.name]) { c.tvPress(a.button, a.name) }
+                    sub = when {
+                        i == 0 -> if (tvOn) "knob: ${settings.tvVolumeTarget.short}" else "off"
+                        isPlex && px != null -> "open · hold browse"
+                        else -> null
+                    },
+                    look = if (lit) ChipLook.LIT else ChipLook.PLAIN,
+                    icon = BarIcons.tv[a.name],
+                    onLongClick = if (isPlex && px != null) ({ c.openPlex() }) else null) { c.tvPress(a.button, a.name) }
             }
         }
         Row(Modifier.weight(0.72f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
@@ -306,6 +320,10 @@ fun TvPage(e: EntityMap, ui: UiState, c: Controller, settings: Settings = Settin
             HoldButton("Unlock", "hold", E.UNLOCK_HOLD_MS, Modifier.weight(1f).fillMaxHeight(), icon = BarIcons.unlock) { c.unlockDoorFromScreenHold() }
             Chip("Auto lights", Modifier.weight(1f).fillMaxHeight(), sub = if (auto) "on" else "paused",
                 look = if (auto) ChipLook.SELECTED else ChipLook.PLAIN, icon = BarIcons.automations) { c.toggleAutomations() }
+            if (px != null) {
+                Chip("Plex Library", Modifier.weight(1.15f).fillMaxHeight(), sub = "On Deck · Movies · TV",
+                    icon = androidx.compose.material.icons.Icons.Rounded.VideoLibrary) { c.openPlex() }
+            }
         }
     }
 }

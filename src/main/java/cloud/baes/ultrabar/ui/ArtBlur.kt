@@ -66,13 +66,36 @@ object ArtBlur {
         }
     }
 
-    /** Saturate, darken, blend into [surface]. */
+    /** Saturate, clamp warm orange/brown hues toward Sea-glass rose, darken, and blend into [surface]. */
     fun tint(c: Int, surface: Int): Int {
         var r = ((c shr 16) and 255).toFloat(); var g = ((c shr 8) and 255).toFloat(); var b = (c and 255).toFloat()
         val grey = 0.299f * r + 0.587f * g + 0.114f * b
-        r = (grey + (r - grey) * SATURATE).coerceIn(0f, 255f) * DARKEN
-        g = (grey + (g - grey) * SATURATE).coerceIn(0f, 255f) * DARKEN
-        b = (grey + (b - grey) * SATURATE).coerceIn(0f, 255f) * DARKEN
+        r = (grey + (r - grey) * SATURATE).coerceIn(0f, 255f)
+        g = (grey + (g - grey) * SATURATE).coerceIn(0f, 255f)
+        b = (grey + (b - grey) * SATURATE).coerceIn(0f, 255f)
+        // Sea glass rule (no orange, no brown): warm amber/orange art (hue 12..58) shifts into deep rose
+        // instead of caramel-brown behind the now-playing card (e.g. warm movie posters).
+        val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val d = mx - mn
+        if (mx > 1f && d / mx >= 0.18f) {
+            var h = when (mx) {
+                r -> 60f * (((g - b) / d) % 6f)
+                g -> 60f * ((b - r) / d + 2f)
+                else -> 60f * ((r - g) / d + 4f)
+            }
+            if (h < 0f) h += 360f
+            if (h in 12f..58f) {
+                // Remap hue 12..58 smoothly to Sea-glass rose (342 deg) with slightly cooled saturation.
+                val s = (d / mx * 0.72f).coerceIn(0f, 1f)
+                val v = mx / 255f
+                val cc = v * s
+                val x = cc * (1f - kotlin.math.abs((342f / 60f) % 2f - 1f))
+                val m = v - cc
+                r = (cc + m) * 255f
+                g = m * 255f
+                b = (x + m) * 255f
+            }
+        }
+        r *= DARKEN; g *= DARKEN; b *= DARKEN
         fun mix(s: Int, a: Float) = (s * (1 - ART_SHARE) + a * ART_SHARE).toInt().coerceIn(0, 255)
         return (0xFF shl 24) or (mix((surface shr 16) and 255, r) shl 16) or (mix((surface shr 8) and 255, g) shl 8) or mix(surface and 255, b)
     }

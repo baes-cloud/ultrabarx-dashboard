@@ -7,7 +7,7 @@ Written from scratch in Kotlin and Jetpack Compose for the 1424 × 280 CoreBar, 
 No cloud, no WebView, no vendor lock-in.
 
 [![CI](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-v1.0.0-8CBDB5)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.1.0-8CBDB5)](CHANGELOG.md)
 ![Android 10](https://img.shields.io/badge/Android-10%20(API%2029)-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-WebSocket%20%2B%20MQTT-18BCF2?logo=homeassistant&logoColor=white)
@@ -32,7 +32,7 @@ The Sanytron UltraBar X is lovely tabletop hardware: a 7-inch 1424 × 280 Androi
 | --- | --- | --- |
 | Home Assistant auth | Admin token required for stock HA app | Non-admin local-only user, runtime-only token |
 | Media & multi-room | Separate Sonos / MA Mate apps | Pinned Now Playing, one-tap mixes, room volume dials, full in-app Media Browser |
-| TV & Plex | Template switches only | Auto-switches Now Playing & screensaver to 2:3 TV/Plex movie posters |
+| TV & Plex | Template switches only | Full TV-tab Plex Browser (On Deck, Movies/TV/MTV, shows/episodes, typed + voice search, cold-TV wake) + automatic 2:3 TV movie posters |
 | Blinds & Locks | Not native in stock HA app | Multi-stop blind rails + lock-only hardware safety (1.5 s on-screen hold to unlock) |
 | Voice assistant | Cloud assistant (DashScope) | Local Home Assistant Assist push-to-talk + STT-only music search |
 | SenseCube to HA | On-bar widget only | MQTT auto-discovery (temp, humidity, lux, dB noise, radar presence, shock taps) |
@@ -105,20 +105,34 @@ A single 48 dp glass pill track spans the top with a sliding accent bead. The ac
 - **Climate:** 270-degree setpoint gauge (16–32 °C, knob-controlled with 600 ms debounce), large tabular inside temperature, HVAC and fan mode chips, and balcony door open/shut indicator.
 - **Blinds:** Separate Sofa (blackout, inverted cover handling) and Sheer rails with 0 / 25 / 50 / 75 / 100% stops, active knob-row border, hold-to-move/stop support, and one-tap Open all / Close all.
 
-#### TV, Lock Safety & 2:3 Movie Poster Mode
-<img src="screenshots/tv-poster.png" alt="TV page with 2:3 movie poster in Now Playing, app launchers, Lock/Unlock, and Auto lights" width="100%">
+#### TV, Plex Browser & Lock Safety
+<img src="screenshots/tv-poster.png" alt="TV page with 2:3 movie poster in Now Playing, Plex Library tile, Lock/Unlock, and Auto lights" width="100%">
 
+| Plex On Deck & quick library pills | Movies library (A–Z / Recent / Unwatched) |
+| :---: | :---: |
+| <img src="screenshots/plex-on-deck.png" alt="Plex browser On Deck shelves with Movies, TV, MTV, New TV, Added TV, Added Movies pills" width="100%"> | <img src="screenshots/plex-movies.png" alt="Plex Movies 2:3 poster strip with sort filters and watched badges" width="100%"> |
+
+| TV Show seasons & 16:9 episode stills | Live typed + voice Plex search |
+| :---: | :---: |
+| <img src="screenshots/plex-show.png" alt="Plex show drill-down with Season chips and 16:9 episode cards" width="100%"> | <img src="screenshots/plex-search.png" alt="Plex search grouped into Movies and Episodes" width="100%"> |
+
+- **Full in-bar Plex Browser:** Tap **Plex Library** (or long-press **Plex**) on the TV tab to browse **On Deck**, **New TV**, **Added TV**, **Added Movies**, and auto-discovered **Movies / TV / MTV** libraries without leaving the bar or hiding Now Playing.
+- **Cold-TV playback:** One tap on any film or episode wakes a sleeping Android TV / Google TV over `androidtv_remote`, fires CEC One Touch Play, and launches Plex's `VIEW` deep link straight into the item at its resume point (or falls back to HA `media_player.play_media`).
 - **Automatic 2:3 video posters:** When the main speaker is playing TV audio and Plex or Cast reports an active film or episode, Now Playing (and the screensaver) automatically switches to the video player with a 2:3 poster, app/season-episode subtitle, and redirected play/pause/skip controls.
-- **Lock-only quick tap, hold to unlock:** Tapping **Lock** locks the door immediately. **Unlock** requires a deliberate 1.5-second on-screen press-and-hold with live fill feedback, and is never bound to any hardware key.
+- **Lock-only quick tap, hold to unlock:** Tapping **Lock** locks the door immediately. **Unlock** requires a deliberate 1.5-second on-screen press-and-hold with deep crimson fill feedback, and is never bound to any hardware key.
 
 #### Screensavers, Alerts, Voice & Apps
 | Clock screensaver (music) | Clock screensaver (TV movie poster) |
 | :---: | :---: |
 | <img src="screenshots/screensaver.png" alt="Night clock screensaver with album art" width="100%"> | <img src="screenshots/screensaver-poster.png" alt="Night clock screensaver with 2:3 movie poster" width="100%"> |
 
-| Intercom doorbell alert (with camera toggle) | Work alarm overlay |
+| Water leak alert (AAA crimson, left 2/3) | Washing's done alert (AAA mist, left 2/3) |
 | :---: | :---: |
-| <img src="screenshots/doorbell.png" alt="Doorbell overlay with camera view and hold-to-let-in" width="100%"> | <img src="screenshots/work-alarm.png" alt="Work alarm ringing overlay with Snooze and Stop" width="100%"> |
+| <img src="screenshots/alert-leak.png" alt="Water leak AAA crimson alert fitted to left two-thirds leaving Now Playing pinned" width="100%"> | <img src="screenshots/alert-washer.png" alt="Washing done AAA mist alert fitted to left two-thirds leaving Now Playing pinned" width="100%"> |
+
+| Intercom doorbell alert (with camera toggle) | Work alarm overlay (tap snoozes, hold stops) |
+| :---: | :---: |
+| <img src="screenshots/doorbell.png" alt="Doorbell overlay with camera view and hold-to-let-in" width="100%"> | <img src="screenshots/work-alarm.png" alt="Work alarm ringing overlay with Snooze and Hold to Stop" width="100%"> |
 
 | Local Assist push-to-talk | Installed native Apps drawer |
 | :---: | :---: |
@@ -150,11 +164,11 @@ The 2-inch 240 × 240 AMOLED **VivoCube** runs as a companion glanceable info cu
 
 | Input | Action |
 | --- | --- |
-| **KnobKey turn** | Contextual to the current page: group/room volume (Media/Apps/TV), AC setpoint 16–32 °C (Climate), blind stops 0/25/50/75/100% (Blinds), dim lit lamps (Lights), dim active lamp (Light popup), scroll/letter-jump (Media browser) |
-| **KnobKey press / ×2 / ×3** | Play-pause / Next / Previous (or open Playlists when idle; open/play/back inside Media browser; snooze when Work Alarm rings) |
-| **KnobKey hold** | Playlists picker (or reopen Media browser if used within 2 min); Blinds move/stop (`script.blinds_hold`); Stop Work Alarm |
+| **KnobKey turn** | Contextual to the current page: group/room volume (Media/Apps/TV), AC setpoint 16–32 °C (Climate), blind stops 0/25/50/75/100% (Blinds), dim lit lamps (Lights), dim active lamp (Light popup), scroll/letter-jump (Media & Plex browsers) |
+| **KnobKey press / ×2 / ×3** | Play-pause / Next / Previous (or open Playlists when idle; toggle lamp inside Light popup; open/play/back inside Media & Plex browsers; snooze when Work Alarm rings) |
+| **KnobKey hold** | Playlists picker (or reopen Media/Plex browser if used within 2 min); close Light popup; Blinds move/stop (`script.blinds_hold`); Stop Work Alarm |
 | **DotKey big pill** | Next page · **Hold:** jump to Media (also brings app to foreground from other apps) |
-| **DotKey small top** | TV on · **Double:** Plex · **Hold:** push-to-talk local Assist (or voice search inside Media browser) |
+| **DotKey small top** | TV on · **Double:** Plex · **Hold:** push-to-talk local Assist (or voice search inside Media & Plex browsers) |
 | **DotKey small bottom** | Cycle lighting scenes · **Hold:** All lights off |
 | **SenseCube tap / ×2** | Bind `baeo.wake` (single tap: wake to Media) and `baeo.screen_off` (double tap: black screen, modules stay live) in UltraWorkSpace |
 | **BÆO wordmark** | **Tap:** Apps drawer · **Hold 2 s:** PIN-protected Settings |
@@ -165,8 +179,8 @@ The 2-inch 240 × 240 AMOLED **VivoCube** runs as a companion glanceable info cu
 
 Treat the UltraBar X CoreBar like an untrusted LAN appliance: LineOS runs an `eng` build with root Wi-Fi ADB (`5555`), an unauthenticated `:8080` VivoCube upload endpoint, and a shared TLS key on `:7431`.
 
-- **Zero credentials in source or APK:** HA URL, HA token, MQTT host/user/password, and VivoCube serial are configured only at runtime (Settings screen or one-shot `import.json`, which the app consumes into private storage and immediately deletes). `android:allowBackup="false"`.
-- **PIN-locked Settings & host-change secret wipe:** First Settings open prompts for a 4–8 digit PIN (stored only as a salted SHA-256 hash; 5 wrong attempts lock out for 60 s). Changing the HA host clears any saved HA token; changing the MQTT broker/user clears the saved password.
+- **Zero credentials in source or APK:** HA URL, HA token, Plex URL/token, MQTT host/user/password, and VivoCube serial are configured only at runtime (tabbed Settings screen or one-shot `import.json`, which the app consumes into private storage and immediately deletes). `android:allowBackup="false"`.
+- **PIN-locked Settings & host-change secret wipe:** First Settings open prompts for a 4–8 digit PIN (stored only as a salted SHA-256 hash; 5 wrong attempts lock out for 60 s). Hardware keys are locked out while Settings or PIN is open. Changing the HA, Plex, or MQTT host automatically clears its saved secret.
 - **LAN-only plaintext guard (`UrlPolicy`):** `http://` / `ws://` is allowed only to RFC 1918 and `.local`/`.lan`/`.home.arpa` hosts; external hosts require `https://` / `wss://`.
 - **Least-privilege tokens:** Use a dedicated local-only non-admin HA user and a topic-scoped MQTT user (`ha/README.md`). Never use an owner/admin token or deploy debug builds with live credentials.
 - **Firewall the bar:** Give the CoreBar a static DHCP lease and restrict LAN access to ports `5555`, `7431`, and `8080` to your workstation only.
@@ -235,10 +249,11 @@ src/main/java/cloud/baes/ultrabar/
 ├── core/                   # Controller, Entities, KeyMap, Alerts, Backlight, LightCaps, SettingsSecurity
 ├── ha/                     # Epoch-safe HaClient WebSocket, EntityCache, DemoHa
 ├── browser/                # MediaBrowser, SetsApi, MaBrowse, ArtChain, Thumbs
+├── plex/                   # PlexBrowser, PlexModel, PlexSource (direct LAN + Astrion cold-TV wake)
 ├── cube/                   # InfoCube, CubeModel, CubeRenderer, CubePackage, CubeLink, CubeGestures
 ├── mqtt/                   # Zero-dependency MQTT 3.1.1 client, HaDiscovery, SenseFilters
 ├── voice/                  # Local HA Assist VoiceSession, AndroidMic, ToneAlertSounds
-└── ui/                     # BarScreen, Pages, NowPlaying, Backdrop, ArtBlur, BrowserUi, LightPopup, VolumeDial, SettingsScreen
+└── ui/                     # BarScreen, Pages, NowPlaying, Backdrop, ArtBlur, BrowserUi, PlexUi, LightPopup, VolumeDial, SettingsScreen
 ```
 
 </details>
@@ -246,11 +261,12 @@ src/main/java/cloud/baes/ultrabar/
 <details>
 <summary><b>Testing & screenshot verification</b></summary>
 
-- **292 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
-  - `BackdropTest` and `ArtBlurTest` mathematically enforce >= 4.5:1 text contrast over the brightest pixel of every backdrop tint and pure-white/yellow/cyan album art.
-  - `SettingsSecurityTest` verifies LAN-only HTTP policy, host-change token/password wiping, and salted PIN hashing/lockout.
-  - `InfoCubeTest`, `CubeLogicTest`, `CubeLinkTest`, and `CubePackageTest` pin LVGL RGB565 packaging, triple-gated let-in, and the LineOS upload-leak guard.
-  - `ScreenshotTest`, `B10ScreenshotTest`, `B12ScreenshotTest`, and `CubeCardsTest` render every 1424 × 280 page and 240 × 240 cube card headlessly via Roborazzi.
+- **321 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
+  - `BackdropTest` and `ArtBlurTest` mathematically enforce >= 4.5:1 text contrast over the brightest pixel of every backdrop tint, >= 7.0:1 AAA on crimson/mist alert cards and the Apps BÆO halo dot, and warm-hue clamping so orange posters never blur caramel-brown.
+  - `SettingsSecurityTest` verifies LAN-only HTTP policy for HA and Plex, host-change token/password wiping, and salted PIN hashing/lockout.
+  - `PlexBrowserTest` verifies Astrion-compatible URL/deep-link generation, `/library/sections` / On Deck / `/hubs/search` parsing, show season auto-selection, cold-TV wake + CEC + Plex deep link, and `play_media` fallback.
+  - `InfoCubeTest`, `CubeLogicTest`, `CubeLinkTest`, and `CubePackageTest` pin LVGL RGB565 packaging, triple-gated let-in, over-budget layer switching, 1-event diffing, and the LineOS upload-leak reserve.
+  - `ScreenshotTest`, `B10ScreenshotTest`, `B12ScreenshotTest`, `B14ScreenshotTest`, and `CubeCardsTest` render every 1424 × 280 page and 240 × 240 cube card headlessly via Roborazzi.
 
 </details>
 

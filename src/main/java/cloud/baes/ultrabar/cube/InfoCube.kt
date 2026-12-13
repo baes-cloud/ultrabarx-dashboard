@@ -87,6 +87,7 @@ class InfoCube(
     private val kick = Channel<Unit>(Channel.CONFLATED)
 
     private var events: List<CalEvent> = emptyList()
+    internal fun setEventsForTest(ev: List<CalEvent>) { events = ev }
     private var lastCalendarAt = 0L
     private val dismissed = HashSet<String>()
     private var doneUntil = 0L
@@ -229,6 +230,9 @@ class InfoCube(
     /** Static cards carry no content; only these two change the layered package. */
     private data class LayeredContent(val idle: IdleView, val alert: CubeCard.AlertCard?)
 
+    /** CubeRenderer only draws the first calendar event, so changes to a 2nd event must not upload. */
+    private fun renderedIdle(v: IdleView): IdleView = v.copy(events = v.events.take(1))
+
     private fun normal(c: CubeCard): CubeCard = when (c) {
         is CubeCard.Washer -> CubeCard.Washer("")
         is CubeCard.AlertCard -> c.copy(key = "")
@@ -248,11 +252,11 @@ class InfoCube(
         if (useLayers != layered) { layered = useLayers; uploadedContent = null }
 
         if (layered) {
-            val idleView = (want as? CubeCard.Idle)?.view ?: CubeLogic.idle(ha.entities.value, events, now, zone())
+            val idleView = renderedIdle((want as? CubeCard.Idle)?.view ?: CubeLogic.idle(ha.entities.value, events, now, zone()))
             val alert = (want as? CubeCard.AlertCard)?.let { normal(it) as CubeCard.AlertCard } ?: (uploadedContent as? LayeredContent)?.alert
             val content = LayeredContent(idleView, alert)
-            if (content != uploadedContent) {
-                if (!mayUpload(now)) return
+            val urgent = want is CubeCard.AlertCard || uploadedContent == null
+            if (content != uploadedContent && mayUpload(now, urgent = urgent)) {
                 val faces = linkedMapOf(
                     1 to render(CubeCard.Idle(idleView)),
                     2 to render(CubeCard.Door),
@@ -268,21 +272,25 @@ class InfoCube(
                 }
                 return
             }
-            if (shown?.kind != want.kind || (now >= assertAt && assertAt > 0)) {
-                assertAt = 0
-                if (transport.showLayer(serial, want.kind.layer, want.kind.widget)) {
-                    decoder.mute(clock())
-                    shown = want
-                    status(want, "showing ${want.kind.id} (layer ${want.kind.layer})")
-                } else status(want, "layer switch failed (pair again in Settings?)")
-            } else shown = want
+            // Even when uploads are paused or backing off, still switch between already-uploaded
+            // static layers (Door, Alarm, Washer, Done, Idle) via zero-upload property 9.
+            if (uploadedContent != null) {
+                if (shown?.kind != want.kind || (now >= assertAt && assertAt > 0)) {
+                    assertAt = 0
+                    if (transport.showLayer(serial, want.kind.layer, want.kind.widget)) {
+                        decoder.mute(clock())
+                        shown = want
+                        status(want, "showing ${want.kind.id} (layer ${want.kind.layer})")
+                    } else status(want, "layer switch failed (pair again in Settings?)")
+                } else shown = want
+            }
             return
         }
 
         // Single-card mode.
         val key = normal(want)
         if (key == uploadedContent) { shown = want; return }
-        if (!mayUpload(now)) return
+        if (!mayUpload(now, urgent = want !is CubeCard.Idle)) return
         if (upload(serial, CubePackage.build(mapOf(1 to render(want)), 1), now)) {
             uploadedContent = key
             showAfterUpload(want, now)
@@ -295,11 +303,12 @@ class InfoCube(
         uploadSettlesAt = now + 2_500
     }
 
-    private suspend fun mayUpload(now: Long): Boolean {
+    private suspend fun mayUpload(now: Long, urgent: Boolean = true): Boolean {
         if (now < retryAt) return false
         if (now - lastUploadAt < MIN_GAP_MS) return false
         guard.boot(bootMin())
-        val why = guard.refuse(transport.uid1000Requests())
+        val uid = transport.uid1000Requests()
+        val why = guard.refuse(uid) ?: if (!urgent && reserveLow(uid)) "reserving last 5 uploads for alerts" else null
         if (why != null) {
             if (refusedLine != why) { refusedLine = why; note("cube uploads paused: $why") }
             status(shown ?: CubeCard.Done, "uploads paused: $why")
@@ -307,6 +316,11 @@ class InfoCube(
         }
         refusedLine = null
         return true
+    }
+
+    private fun reserveLow(uid1000: Int?): Boolean = when {
+        uid1000 != null -> uid1000 >= guard.uidCap - 5
+        else -> guard.count >= guard.budget - 5
     }
 
     private suspend fun upload(serial: String, pkg: ByteArray, now: Long): Boolean {

@@ -199,4 +199,22 @@ class B1ControllerTest {
         assertTrue(ha.calls.size > before)
         assertEquals("button.ultrabar_scene_white", ha.last("button", "press")!!.entityId)
     }
+
+    @Test fun hardwareKeysAndKnobAreLockedOutBehindSettingsAndPin() = runTest {
+        val (c, ha, _) = setup()
+        val vault = MapVault()
+        c.pinLock = PinLock(vault, clock = { base + testScheduler.currentTime })
+        c.requestSettings()
+        assertTrue(c.state.value.pin != null)
+        c.onModuleEvent(ModuleEvent.Rotate(+2))
+        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(800); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM)
+        advanceTimeBy(500); runCurrent()
+        assertTrue("PIN pad must block HA calls: ${ha.calls}", ha.calls.isEmpty())
+
+        c.openSettings(true)
+        c.onModuleEvent(ModuleEvent.Rotate(+2))
+        c.down(Module.KNOB_KEY, 0); advanceTimeBy(50); c.up(Module.KNOB_KEY, 0)
+        advanceTimeBy(500); runCurrent()
+        assertTrue("Settings must block HA calls: ${ha.calls}", ha.calls.isEmpty())
+    }
 }

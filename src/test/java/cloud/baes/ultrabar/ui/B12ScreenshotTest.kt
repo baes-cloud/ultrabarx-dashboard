@@ -51,9 +51,10 @@ class B12ScreenshotTest : BrowserShotBase() {
         ha.set(E.DOORBELL, Instant.ofEpochMilli(fixedNow - 20_000).toString(), "event_type" to "ring"); c.evaluateAlerts()
     }
     @Test fun voiceSearch() = shoot("b12_21_voice_search") { b.voiceSearch = { true }; c.openBrowser(Level.Sets()); b.startVoiceSearch() }
-    /** B13: TV film/show plays on the TV while Club speaker carries its sound -> 2:3 poster in Now Playing. */
+    /** B13/B14: TV film/show plays on the TV while Club speaker carries its sound -> 2:3 poster in Now Playing + Plex Library tile. */
     @Test fun tvPoster() = shoot("b13_22_tv_poster") {
         b.refresh()
+        c.plex = cloud.baes.ultrabar.plex.PlexBrowser(scope, ha, settings, sourceFor = { cloud.baes.ultrabar.plex.DemoPlexSource }, clock = { fixedNow })
         c.selectPage(Page.TV)
         ha.set(E.PLAYER, "playing", "source" to "TV", "media_title" to "TV", "entity_picture" to null, "volume_level" to 0.44, "group_members" to listOf(E.PLAYER))
         ha.set(E.VIDEO_PLAYERS[0], "playing", "media_content_type" to "movie", "media_title" to "Midnight Horizon (2026)",
