@@ -1,0 +1,32 @@
+{
+ "id": 3,
+ "type": "result",
+ "success": true,
+ "result": {
+  "title": "The Absolute Best Of Idith Piaf",
+  "media_class": "album",
+  "media_content_type": "album",
+  "media_content_id": "library://album/824",
+  "children_media_class": "track",
+  "can_play": true,
+  "can_expand": true,
+  "can_search": true,
+  "search_media_classes": null,
+  "thumbnail": null,
+  "not_shown": 0,
+  "children": [
+   {
+    "title": "Idith Piaf - Padam Padam",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "library://track/6483",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/86a972bf7dfdd4c4b0d11bfc03ea65e2ff64ec3a3e29778b358b76e5f01737ea?size=0"
+   }
+  ]
+ }
+}

@@ -1,0 +1,106 @@
+package cloud.baes.ultrabar.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import cloud.baes.ultrabar.R
+
+/** Bæo "Sea glass" palette (~/.claude/CLAUDE.md, 2026-11-06). No orange, no brown. */
+@Immutable
+data class Palette(
+    val night: Boolean,
+    val bg: Color, val surface: Color, val raised: Color, val line: Color,
+    /** Below bg: the now-playing well, so it reads as its own thing next to the page (B8). */
+    val well: Color,
+    val ink: Color, val mute: Color,
+    val accent: Color, val onAccent: Color, val selected: Color,
+    val harbour: Color, val rose: Color,
+    val blush: Color, val onBlush: Color, val mist: Color, val sea: Color, val apple: Color,
+    val ok: Color, val warn: Color, val bad: Color,
+    /** Lights that are on are yellow in home UIs. */
+    val lightOn: Color, val onLightOn: Color,
+    /**
+     * B12 glass: the colour field (Backdrop) is the background and everything sits on it as a
+     * see-through surface, no outline. [glass] = tiles and buttons, [glassHi] = tracks and a
+     * pressed/selected-zone lift, [edge] = the hairline that marks a zone (the tab track) and
+     * nothing else, [offFill] = the deep rose "All off" glass.
+     */
+    val glass: Color = Color(0x17FFFFFF), val glassHi: Color = Color(0x1FFFFFFF), val edge: Color = Color(0x2EFFFFFF),
+    val offFill: Color = Color(0xB35A2438),
+)
+
+/**
+ * Sea glass Day. Not used since 2026-12-11: Bae wants the bar dark only, so [BarScreen] always
+ * uses [Night]. Kept so a Day option is one line away if that ever changes.
+ */
+val Day = Palette(
+    night = false,
+    bg = Color(0xFFB3CCC2), surface = Color(0xFFFFFFFF), raised = Color(0xFFE3ECE8), line = Color(0xFF9DB8AD), well = Color(0xFF2F3E4C),
+    ink = Color(0xFF121E24), mute = Color(0xFF33444A),
+    accent = Color(0xFF1F4F48), onAccent = Color(0xFFFFFFFF), selected = Color(0xFF335A54),
+    harbour = Color(0xFF2A4F5F), rose = Color(0xFF7A2E43),
+    blush = Color(0xFFE3ACA4), onBlush = Color(0xFF3E1C26), mist = Color(0xFF8FB3A2), sea = Color(0xFF5E948C), apple = Color(0xFFD8DC8A),
+    ok = Color(0xFF1F4F48), warn = Color(0xFF574805), bad = Color(0xFF8E1F31),
+    lightOn = Color(0xFFF2C744), onLightOn = Color(0xFF121E24),
+    glass = Color(0x8CFFFFFF), glassHi = Color(0xB3FFFFFF), edge = Color(0x2E121E24), offFill = Color(0xFF7A2E43),
+)
+
+/** Sea glass Night: the bar's only palette (dark only, Bae 2026-12-11). */
+val Night = Palette(
+    night = true,
+    bg = Color(0xFF1E2326), surface = Color(0xFF293034), raised = Color(0xFF333B40), line = Color(0xFF3F494E), well = Color(0xFF161A1C),
+    // Mute lifted from the system's #A7B4B1 (B12): second lines sit on glass over the colour
+    // field now, and #A7B4B1 drops under 4.5:1 there. BackdropTest holds the line.
+    ink = Color(0xFFEDF2EF), mute = Color(0xFFC6D0CD),
+    accent = Color(0xFF8CBDB5), onAccent = Color(0xFF12201E), selected = Color(0xFF8CBDB5),
+    harbour = Color(0xFF8FB3C2), rose = Color(0xFFEAC3BD),
+    blush = Color(0xFFE6BCB6), onBlush = Color(0xFF3E1C26), mist = Color(0xFFA3BBAE), sea = Color(0xFF8CBDB5), apple = Color(0xFFD3D69A),
+    ok = Color(0xFF8CBDB5), warn = Color(0xFFF5D76E), bad = Color(0xFFFF9AA5),
+    lightOn = Color(0xFFF5D76E), onLightOn = Color(0xFF121E24),
+)
+
+/** Manrope for everything, numerals included (800 readings, 300 big clock), tabular figures. */
+val Manrope = FontFamily(
+    Font(R.font.manrope_300, FontWeight.Light),
+    Font(R.font.manrope_400, FontWeight.Normal),
+    Font(R.font.manrope_600, FontWeight.SemiBold),
+    Font(R.font.manrope_800, FontWeight.ExtraBold),
+)
+
+/** Syne only for the BÆO wordmark. */
+val Syne = FontFamily(Font(R.font.syne_800, FontWeight.ExtraBold))
+
+object T {
+    private const val TNUM = "tnum"
+    fun label(size: TextUnit = 15.sp, weight: FontWeight = FontWeight.SemiBold) =
+        TextStyle(fontFamily = Manrope, fontWeight = weight, fontSize = size, letterSpacing = (-0.005).em)
+    fun body(size: TextUnit = 13.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Normal, fontSize = size)
+    /** Readings: temps, volume, percentages. */
+    fun reading(size: TextUnit) = TextStyle(
+        fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size,
+        letterSpacing = (-0.03).em, fontFeatureSettings = TNUM, lineHeight = size,
+    )
+    /** The big clock. */
+    fun clock(size: TextUnit) = TextStyle(
+        fontFamily = Manrope, fontWeight = FontWeight.Light, fontSize = size,
+        letterSpacing = (-0.02).em, fontFeatureSettings = TNUM, lineHeight = size,
+    )
+    fun headline(size: TextUnit = 18.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.02).em)
+    fun wordmark(size: TextUnit = 18.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.01).em)
+}
+
+val LocalPalette = staticCompositionLocalOf { Night }
+
+@Composable
+fun BarTheme(palette: Palette, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalPalette provides palette, content = content)
+}

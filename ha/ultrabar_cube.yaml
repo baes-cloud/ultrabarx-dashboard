@@ -1,0 +1,79 @@
+# UltraBar X, B9: the VivoCube info cube, HA side. example Home Assistant scripts.
+# Drops into /config/packages/ next to ultrabar.yaml. Every entity id below was read from the live config
+# (read-only); none invented. Nothing here moves a device by itself: both scripts only run when the bar
+# calls them after a hold on the cube, and both re-check their own gate.
+#
+# The bar app (cloud.baes.ultrabar, B9) calls:
+#   script.ultrabar_cube_let_in      hold on the Door card. The app already refuses outside 60 s of a ring
+#                                    and logs every request; this script checks the 60 s AGAIN, writes a
+#                                    logbook line either way, then runs the same script.intercom_let_in the
+#                                    comelit_open_main_door automation (phone notification "Let in") uses:
+#                                    elevator button, 2 s, building main door. Never the flat's lock.
+#   script.ultrabar_cube_alarm_stop  hold on the Alarm card: only while the work alarm rings or is snoozed,
+#                                    then script.work_alarm_stop ("stop for today", same as the phone's Stop).
+#   button.ultrabar_alarm_snooze     tap on the Alarm card (already in ultrabar.yaml).
+#
+# The app user (ultrabar, non-admin) can call scripts. The app also needs calendar.get_events (read-only,
+# return_response) on the four calendars it shows; no YAML needed for that.
+
+script:
+  ultrabar_cube_let_in:
+    alias: "UltraBar cube: let in (only within 60 s of a ring)"
+    icon: mdi:door-open
+    mode: single
+    max_exceeded: silent
+    fields:
+      source:
+        description: "who asked (the app sends 'vivocube hold')"
+        example: vivocube hold
+      ring_age_s:
+        description: "ring age the app saw, seconds (logged only; HA works it out itself)"
+        example: 12
+    sequence:
+      - variables:
+          bell: event.comelit_intercom_doorbell_2
+          last_type: "{{ state_attr('event.comelit_intercom_doorbell_2', 'event_type') }}"
+          rang_at: "{{ states('event.comelit_intercom_doorbell_2') }}"
+          age: >-
+            {% set t = as_datetime(rang_at) %}
+            {{ ((now() - t).total_seconds() | round(0)) if t is not none else 9999 }}
+          allowed: "{{ last_type == 'ring' and age | float(9999) <= 60 }}"
+          who: "{{ source | default('the bar') }}"
+      # Every request is logged, allowed or not .
+      - action: logbook.log
+        data:
+          name: "UltraBar cube"
+          entity_id: event.comelit_intercom_doorbell_2
+          message: >-
+            let-in {{ 'requested' if allowed else 'REFUSED' }} by {{ who }}:
+            last intercom event {{ last_type }} {{ age }} s ago (app saw {{ ring_age_s | default('?') }} s)
+      - action: system_log.write
+        data:
+          logger: ultrabar.cube
+          level: "{{ 'warning' if allowed else 'error' }}"
+          message: >-
+            UltraBar cube let-in {{ 'requested' if allowed else 'REFUSED' }} by {{ who }}
+            (last event {{ last_type }}, {{ age }} s ago)
+      - condition: template
+        value_template: "{{ allowed }}"
+      - action: script.intercom_let_in
+
+  ultrabar_cube_alarm_stop:
+    alias: "UltraBar cube: stop the work alarm"
+    icon: mdi:alarm-off
+    mode: single
+    max_exceeded: silent
+    fields:
+      source:
+        description: "who asked"
+        example: vivocube hold
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ is_state('input_boolean.work_alarm_ringing', 'on') or is_state('timer.work_alarm_snooze', 'active') }}
+      - action: logbook.log
+        data:
+          name: "UltraBar cube"
+          entity_id: input_boolean.work_alarm_ringing
+          message: "work alarm stopped for today by {{ source | default('the bar') }}"
+      - action: script.work_alarm_stop

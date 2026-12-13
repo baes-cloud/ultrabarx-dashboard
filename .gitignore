@@ -1,0 +1,26 @@
+/build/
+/.gradle/
+/.kotlin/
+/.idea/
+/local.properties
+*.iml
+.claude/
+.agents/
+__pycache__/
+*.pyc
+
+# Never commit HA, MQTT, or device credentials or backups.
+/import.json
+/secrets.properties
+*.token
+*.env
+.env*
+/golden/
+/releases/
+/screenshots/emulator/
+# Raw Roborazzi test dumps (curated showcase shots in screenshots/ are tracked).
+/screenshots/[0-9]*.png
+/screenshots/b10_*.png
+/screenshots/b12_*.png
+/screenshots/b13_*.png
+/screenshots/cube/

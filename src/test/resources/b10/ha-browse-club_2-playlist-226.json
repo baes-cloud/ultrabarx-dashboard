@@ -1,0 +1,104 @@
+{
+ "id": 2,
+ "type": "result",
+ "success": true,
+ "result": {
+  "title": "Circuit & Vocal Trance",
+  "media_class": "playlist",
+  "media_content_type": "playlist",
+  "media_content_id": "library://playlist/226",
+  "children_media_class": "track",
+  "can_play": true,
+  "can_expand": true,
+  "can_search": true,
+  "search_media_classes": null,
+  "thumbnail": null,
+  "not_shown": 0,
+  "children": [
+   {
+    "title": "Argonaut - Argonaut @ VSS Radio Show #59",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/Argonaut/2022-06-00 - Argonaut @ VSS Radio Show #59.mp3",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/cdff4d546741e1e70c235981fcf16454a21a1036ec5f20f95135675cf2df49b2?size=0"
+   },
+   {
+    "title": "Argonaut - Argonaut @ Mardi Gras Party",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/Argonaut/2023-00-00 - Argonaut @ Mardi Gras Party (Official DJ Mix).mp3",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/71c30ceea7aa1b0c472dad175f807927b94551b87ac8db430bf6011bf1c8e25c?size=0"
+   },
+   {
+    "title": "Argonaut - Argonaut @ Poof Doof, Melbourne",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/Argonaut/2025-05-00 - Argonaut @ Poof Doof, Melbourne.flac",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/e9941e212b40ca532dbfc9bef25248df15268f47bc16623e1ce6a76697a8c185?size=0"
+   },
+   {
+    "title": "Argonaut - Argonaut @ Broken Heel Festival Promo Mix",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/Argonaut/Argonaut @ Broken Heel Festival Promo Mix.mp3",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/f040ba93c82f5f826a06ca9855b257ada66b34e6bb9f48af20a38460d2b1a504?size=0"
+   },
+   {
+    "title": "DJ Anne Louise - DJ Anne Louise @ WE Party Live Sessions #16, Pride Festival",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/DJ Anne Louise/2023-00-00 - DJ Anne Louise @ WE Party Live Sessions #16, Pride Festival.mp3",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/c48d63e1446f067b5233259638daccf28e1b1f3750b6dc2aae20b4bb6504eab6?size=0"
+   },
+   {
+    "title": "JFKennedy - JFKennedy @ Matinee Circuit Festival, Pervert XXL",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/JFKennedy/2023-00-00 - JFKennedy @ Matinee Circuit Festival, Pervert XXL.mp3",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/659382dadf7ff02d0631f4a3092e32d9b0430d782a2725fd651a3d877cf9025f?size=0"
+   },
+   {
+    "title": "WE Party - WE Party @ Sundia, Fabrik Madrid",
+    "media_class": "track",
+    "media_content_type": "music",
+    "media_content_id": "filesystem_smb--demo0001://track/Sets/WE Party/2023-00-00 - WE Party @ Sundia, Fabrik Madrid.mp3",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": false,
+    "can_search": false,
+    "search_media_classes": null,
+    "thumbnail": "http://music-assistant.local:8095/imageproxy/c007e3f04eac14aa9fcdcddf0b71c6221e23c96e29a8a04059c4e55cca18cc25?size=0"
+   }
+  ]
+ }
+}

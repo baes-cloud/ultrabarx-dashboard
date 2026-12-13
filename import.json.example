@@ -1,0 +1,15 @@
+{
+  "ha_url": "http://homeassistant.local:8123",
+  "ha_token": "YOUR_LONG_LIVED_ACCESS_TOKEN",
+  "mqtt_host": "mqtt.local",
+  "mqtt_port": 1883,
+  "mqtt_user": "ultrabar",
+  "mqtt_password": "YOUR_MQTT_PASSWORD",
+  "cube_serial": "0000000000000000",
+  "apps": {
+    "Sonos": "com.ultrabar.sonos",
+    "MA Mate": "com.mamate.app",
+    "HueGlow": "com.huebar.app",
+    "HA": "com.ultrabar.homeassistant"
+  }
+}

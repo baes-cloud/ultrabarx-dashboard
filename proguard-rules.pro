@@ -1,0 +1,31 @@
+# UltraBar plugin SDK: Netty + Jackson use reflection; keep them whole (size matters less than working).
+-keep class com.ultrabar.** { *; }
+-keep class io.netty.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-dontwarn io.netty.**
+-dontwarn com.fasterxml.jackson.**
+-dontwarn org.slf4j.**
+-dontwarn reactor.blockhound.**
+-dontwarn org.apache.**
+-dontwarn org.jboss.**
+-dontwarn org.eclipse.jetty.**
+-dontwarn com.aayushatharva.**
+-dontwarn com.github.luben.**
+-dontwarn com.jcraft.**
+-dontwarn com.ning.**
+-dontwarn com.oracle.svm.**
+-dontwarn javax.**
+-dontwarn java.beans.**
+-dontwarn lzma.**
+-dontwarn net.jpountz.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.osgi.**
+-dontwarn sun.**
+-dontwarn com.google.protobuf.**
+-dontwarn com.barchart.**
+-dontwarn com.sun.**
+-dontwarn org.joda.**
+-dontwarn org.w3c.**
+-dontwarn kotlinx.serialization.**

@@ -1,0 +1,79 @@
+{
+ "id": 4,
+ "type": "result",
+ "success": true,
+ "result": {
+  "result": [
+   {
+    "title": "Idith Piaf",
+    "media_class": "artist",
+    "media_content_type": "music",
+    "media_content_id": "library://artist/3435",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": true,
+    "can_search": true,
+    "search_media_classes": null,
+    "thumbnail": null,
+    "not_shown": 0,
+    "children": []
+   },
+   {
+    "title": "\u00c9dith Piaf",
+    "media_class": "artist",
+    "media_content_type": "music",
+    "media_content_id": "spotify--x8r8ytof://artist/1WPcVNert9hn7mHsPKDn7j",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": true,
+    "can_search": true,
+    "search_media_classes": null,
+    "thumbnail": "https://i.scdn.co/image/ab6761610000e5eb4ffde9b9fb5abeb2e14cef0d",
+    "not_shown": 0,
+    "children": []
+   },
+   {
+    "title": "Ray Conniff",
+    "media_class": "artist",
+    "media_content_type": "music",
+    "media_content_id": "spotify--x8r8ytof://artist/7LfRnzGM0wRSyS5mmAwJbv",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": true,
+    "can_search": true,
+    "search_media_classes": null,
+    "thumbnail": "https://i.scdn.co/image/ab6761610000e5eb79bf6d80fe0e16c1169dd361",
+    "not_shown": 0,
+    "children": []
+   },
+   {
+    "title": "Eddie Peregrina",
+    "media_class": "artist",
+    "media_content_type": "music",
+    "media_content_id": "spotify--x8r8ytof://artist/01AcofQCX5AJWmTyeLORZ2",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": true,
+    "can_search": true,
+    "search_media_classes": null,
+    "thumbnail": "https://i.scdn.co/image/ab67616d0000b27368fc4a32cc992516fc8ac3e5",
+    "not_shown": 0,
+    "children": []
+   },
+   {
+    "title": "Beegie Adair",
+    "media_class": "artist",
+    "media_content_type": "music",
+    "media_content_id": "spotify--x8r8ytof://artist/5gYIhpLwCYoxh3V8KANZpI",
+    "children_media_class": null,
+    "can_play": true,
+    "can_expand": true,
+    "can_search": true,
+    "search_media_classes": null,
+    "thumbnail": "https://i.scdn.co/image/ab6761610000e5eba5041d108685e8fd79413be1",
+    "not_shown": 0,
+    "children": []
+   }
+  ]
+ }
+}

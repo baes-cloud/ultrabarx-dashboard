@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_night">#FF1E2326</color>
+    <color name="sea">#FF6E9E97</color>
+    <color name="accent_day">#FF1F4F48</color>
+</resources>

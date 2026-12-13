@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Lets the plugin service bring our screen forward from the background (Android 10
+         blocks background activity starts otherwise). Grant on the bar with
+         `adb shell appops set cloud.baes.ultrabar SYSTEM_ALERT_WINDOW allow`. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Push-to-talk Assist. Runtime permission: asked on first use, or
+         `adb shell pm grant cloud.baes.ultrabar android.permission.RECORD_AUDIO`. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- B9: the bar's log carries radar triggers, SenseCube taps and VivoCube presses that the
+         plugin SDK never delivers. Development permissions: granted once over adb
+         (pm grant cloud.baes.ultrabar android.permission.READ_LOGS, and optionally DUMP so the
+         app can count the launcher's leaked upload callbacks in dumpsys connectivity). -->
+    <uses-permission android:name="android.permission.READ_LOGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.DUMP"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Wi-Fi adb across reboots (AdbKeeper): LineOS resets adb_enabled to 0 at boot. Granted once:
+         adb shell pm grant cloud.baes.ultrabar android.permission.WRITE_SECURE_SETTINGS -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Package visibility for the Apps page (only matters if targetSdk ever goes past 29). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".UltraBarApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="false"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/Theme.UltraBar">
+
+        <!-- NOT a HOME launcher on purpose: the module bus only starts from LineOS's own home
+             (PLAN.md). LineOS starts PluginService, which brings this activity forward. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- LineOS plugin service (SDK README 2.2). meta-data value must equal applicationId,
+             exported + the fixed permission are both required. -->
+        <service
+            android:name=".plugin.PluginService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="com.ultrabar.plugin.SERVER_REGISER_PERMISSION">
+            <meta-data
+                android:name="ultrabar.plugin"
+                android:value="${applicationId}" />
+        </service>
+    </application>
+</manifest>

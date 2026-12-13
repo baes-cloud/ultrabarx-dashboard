@@ -1,0 +1,376 @@
+# UltraBar X (Sanytron) Home Assistant package
+# Example Home Assistant package: /config/packages/ultrabar.yaml
+# The bar replaces the Club coffee-table rotary knob (rotary-display-1). Everything here wraps
+# things that already exist in HA (entity ids read from the live system on 2026-12-10), so the
+# bar's app and Sanytron's stock HA app only ever press a button or read a sensor.
+#
+# Rules baked in:
+#  - Blinds go through script.open_blinds / script.close_blinds (cover.blinds reports inverted).
+#  - The lock is lock-only: there is no unlock anywhere in this file, by design.
+#  - TV apps go through script.tv_open_app (CEC one-touch play + adb), which already waits for
+#    the Streamer and presses OK on the profile picker.
+#  - Nothing here fires at load: buttons only act when pressed.
+
+template:
+  - button:
+      # ---- TV (script.tv_open_app: wake Streamer, open app, onetouchplay, pick profile) ----
+      # iview package + picker regex are copied from script.tv_open_app's own example.
+      - name: "UltraBar TV ABC iview"
+        unique_id: ultrabar_tv_iview
+        icon: mdi:television-classic
+        press:
+          - action: script.tv_open_app
+            data:
+              package: au.net.abc.iview
+              picker: ProfileSwitchActivity|AbcProfilesActivity
+      # VERIFY on the Streamer: adb shell pm list packages | grep -i plex. Picker regex is
+      # unknown here; copy it from the Astrion Plex tile (Plex profile picker activity) before use.
+      - name: "UltraBar TV Plex"
+        unique_id: ultrabar_tv_plex
+        icon: mdi:plex
+        press:
+          - action: script.tv_open_app
+            data:
+              package: com.plexapp.android
+              picker: ''
+      # com.plexapp.android = what the Astrion Plex tile launches (working); no profile picker used there.
+      - name: "UltraBar TV on"
+        unique_id: ultrabar_tv_on
+        icon: mdi:television
+        press:
+          - action: script.club_tv_turn_on
+      # Universal Serif entity from packages/club_tv_local.yaml.
+      - name: "UltraBar TV off"
+        unique_id: ultrabar_tv_off
+        icon: mdi:television-off
+        press:
+          - action: media_player.turn_off
+            target: {entity_id: media_player.55_the_serif_3}
+      - name: "UltraBar TV BBC News"
+        unique_id: ultrabar_tv_bbc
+        icon: mdi:newspaper
+        press:
+          - action: script.tv_bbc_news
+      # ---- Blinds: always via the scripts, never cover.blinds ----
+      - name: "UltraBar Blinds open"
+        unique_id: ultrabar_blinds_open
+        icon: mdi:blinds-open
+        press:
+          - action: script.open_blinds
+      - name: "UltraBar Blinds close"
+        unique_id: ultrabar_blinds_close
+        icon: mdi:blinds
+        press:
+          - action: script.close_blinds
+      # No stop button: script.blinds_hold (hold = start, or stop if already moving) is the right one for a hold gesture.
+      - name: "UltraBar Blinds toggle"
+        unique_id: ultrabar_blinds_toggle
+        icon: mdi:blinds
+        press:
+          - action: script.club_blinds_all
+      # ---- Sonos ----
+      - name: "UltraBar Sonos ungroup"
+        unique_id: ultrabar_sonos_ungroup
+        icon: mdi:speaker-off
+        press:
+          - action: script.ungroup_sonos
+      # Join every Sonos room to the Club (Living Room, Bedroom, Bathroom, Office).
+      - name: "UltraBar Sonos join all"
+        unique_id: ultrabar_sonos_join_all
+        icon: mdi:speaker-multiple
+        press:
+          - action: media_player.join
+            target: {entity_id: media_player.club}
+            data:
+              group_members: [media_player.unnamed_room_5, media_player.bedroom_sonos, media_player.bathroom_sonos, media_player.office_sonos]
+      - name: "UltraBar Stop all music"
+        unique_id: ultrabar_stop_all
+        icon: mdi:stop-circle-outline
+        press:
+          - action: script.rotary_stop_all
+      # ---- Work alarm (was the Club knob's popup; the app shows these while input_boolean.work_alarm_ringing is on) ----
+      - name: "UltraBar Alarm stop"
+        unique_id: ultrabar_alarm_stop
+        icon: mdi:alarm-off
+        press:
+          - action: script.turn_on
+            target: {entity_id: script.work_alarm_stop}
+      - name: "UltraBar Alarm snooze"
+        unique_id: ultrabar_alarm_snooze
+        icon: mdi:alarm-snooze
+        press:
+          - action: script.turn_on
+            target: {entity_id: script.work_alarm_snooze}
+      # ---- Lock: lock only ----
+      # No unlock button exists. Unlock stays an on-screen hold in the app, calling the lock service itself.
+      - name: "UltraBar Lock door"
+        unique_id: ultrabar_lock_door
+        icon: mdi:lock
+        press:
+          - action: lock.lock
+            target: {entity_id: lock.front_door}
+      # ---- Volume (KnobKey turn). Reuses script.rotary_volume so grouped rooms keep their balance. ----
+      - name: "UltraBar Volume up"
+        unique_id: ultrabar_vol_up
+        icon: mdi:volume-plus
+        press:
+          - action: script.rotary_volume
+            data:
+              entity: media_player.club
+              delta: +0.02
+              level: "{{ ((state_attr('media_player.club', 'volume_level') | float(0)) + 0.02) | round(2) }}"
+      - name: "UltraBar Volume down"
+        unique_id: ultrabar_vol_down
+        icon: mdi:volume-minus
+        press:
+          - action: script.rotary_volume
+            data:
+              entity: media_player.club
+              delta: -0.02
+              level: "{{ ((state_attr('media_player.club', 'volume_level') | float(0)) - 0.02) | round(2) }}"
+      # ---- Lights (KnobKey on the Lights page). Only lamps already on are stepped. ----
+      - name: "UltraBar Lights brighter"
+        unique_id: ultrabar_lights_up
+        icon: mdi:brightness-7
+        press:
+          - action: script.rotary_light_step
+            data:
+              step: 10
+              area: club
+      - name: "UltraBar Lights dimmer"
+        unique_id: ultrabar_lights_down
+        icon: mdi:brightness-5
+        press:
+          - action: script.rotary_light_step
+            data:
+              step: -10
+              area: club
+      # script.off = All Lights Off Script.
+      - name: "UltraBar Lights off"
+        unique_id: ultrabar_lights_off
+        icon: mdi:lightbulb-off
+        press:
+          - action: script.off
+      # ---- Scenes (same seven the knob's scene row uses) ----
+      - name: "UltraBar Scene Bae"
+        unique_id: ultrabar_scene_bae
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.bae}
+      - name: "UltraBar Scene White"
+        unique_id: ultrabar_scene_white
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.white}
+      - name: "UltraBar Scene Tokyo"
+        unique_id: ultrabar_scene_tokyo
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.home_home_tokyo}
+      - name: "UltraBar Scene Miami"
+        unique_id: ultrabar_scene_miami
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.home_home_miami}
+      - name: "UltraBar Scene Santorini"
+        unique_id: ultrabar_scene_santorini
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.home_home_santorini}
+      - name: "UltraBar Scene Soho"
+        unique_id: ultrabar_scene_soho
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.home_home_soho}
+      - name: "UltraBar Scene Night"
+        unique_id: ultrabar_scene_night
+        icon: mdi:palette
+        press:
+          - action: script.ultrabar_scene
+            data: {scene: scene.night}
+      # ---- Music picks (existing play_* scripts, all target media_player.club) ----
+      - name: "UltraBar Play PDM"
+        unique_id: ultrabar_play_pdm
+        icon: mdi:play-circle
+        press:
+          - action: script.play_pdm
+      - name: "UltraBar Play DFP"
+        unique_id: ultrabar_play_dfp
+        icon: mdi:play-circle
+        press:
+          - action: script.play_dfp
+      - name: "UltraBar Play Disco"
+        unique_id: ultrabar_play_disco
+        icon: mdi:play-circle
+        press:
+          - action: script.play_disco
+      - name: "UltraBar Play House"
+        unique_id: ultrabar_play_house
+        icon: mdi:play-circle
+        press:
+          - action: script.play_house
+      - name: "UltraBar Play MOS"
+        unique_id: ultrabar_play_mos
+        icon: mdi:play-circle
+        press:
+          - action: script.play_mos
+      - name: "UltraBar Play DJ"
+        unique_id: ultrabar_play_dj
+        icon: mdi:play-circle
+        press:
+          - action: script.play_dj
+      - name: "UltraBar Play Trap"
+        unique_id: ultrabar_play_trap
+        icon: mdi:play-circle
+        press:
+          - action: script.play_trap
+
+  - switch:
+      # Mirrors the pause button for light automations: on = automations run.
+      - name: "UltraBar Light automations"
+        unique_id: ultrabar_light_automations
+        icon: mdi:motion-sensor
+        state: "{{ is_state('input_boolean.light_automations', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.light_automations}
+        turn_off:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.light_automations}
+      # Is anything grouped with the Club? On = grouped, off = Club alone. Turn on joins all rooms.
+      - name: "UltraBar Sonos grouped"
+        unique_id: ultrabar_sonos_grouped
+        icon: mdi:speaker-multiple
+        state: >-
+          {{ (state_attr('media_player.club', 'group_members') or []) | reject('eq', 'media_player.club') | list | count > 0 }}
+        turn_on:
+          - action: media_player.join
+            target: {entity_id: media_player.club}
+            data: {group_members: [media_player.unnamed_room_5, media_player.bedroom_sonos, media_player.bathroom_sonos, media_player.office_sonos]}
+        turn_off:
+          - action: script.ungroup_sonos
+
+      # Living Room in or out of the Club group.
+      - name: "UltraBar Sonos Living Room"
+        unique_id: ultrabar_sonos_room_living
+        icon: mdi:speaker
+        state: "{{ 'media_player.unnamed_room_5' in (state_attr('media_player.club', 'group_members') or []) }}"
+        turn_on:
+          - action: media_player.join
+            target: {entity_id: media_player.club}
+            data: {group_members: [media_player.unnamed_room_5]}
+        turn_off:
+          - action: media_player.unjoin
+            target: {entity_id: media_player.unnamed_room_5}
+      # Bedroom in or out of the Club group.
+      - name: "UltraBar Sonos Bedroom"
+        unique_id: ultrabar_sonos_room_bedroom
+        icon: mdi:speaker
+        state: "{{ 'media_player.bedroom_sonos' in (state_attr('media_player.club', 'group_members') or []) }}"
+        turn_on:
+          - action: media_player.join
+            target: {entity_id: media_player.club}
+            data: {group_members: [media_player.bedroom_sonos]}
+        turn_off:
+          - action: media_player.unjoin
+            target: {entity_id: media_player.bedroom_sonos}
+      # Bathroom in or out of the Club group.
+      - name: "UltraBar Sonos Bathroom"
+        unique_id: ultrabar_sonos_room_bathroom
+        icon: mdi:speaker
+        state: "{{ 'media_player.bathroom_sonos' in (state_attr('media_player.club', 'group_members') or []) }}"
+        turn_on:
+          - action: media_player.join
+            target: {entity_id: media_player.club}
+            data: {group_members: [media_player.bathroom_sonos]}
+        turn_off:
+          - action: media_player.unjoin
+            target: {entity_id: media_player.bathroom_sonos}
+      # Office in or out of the Club group.
+      - name: "UltraBar Sonos Office"
+        unique_id: ultrabar_sonos_room_office
+        icon: mdi:speaker
+        state: "{{ 'media_player.office_sonos' in (state_attr('media_player.club', 'group_members') or []) }}"
+        turn_on:
+          - action: media_player.join
+            target: {entity_id: media_player.club}
+            data: {group_members: [media_player.office_sonos]}
+        turn_off:
+          - action: media_player.unjoin
+            target: {entity_id: media_player.office_sonos}
+  - binary_sensor:
+      # Mirror of the Day/Night switch the bar's screensaver follows (read-only convenience).
+      - name: "UltraBar night mode"
+        unique_id: ultrabar_night_mode
+        icon: mdi:weather-night
+        state: "{{ is_state('binary_sensor.baeo_night', 'on') }}"
+
+# ---------------------------------------------------------------------------------------------
+# MQTT: the bar's app publishes to your local MQTT broker (mqtt.local).
+# Topics (all retained except last_used):
+#   ultrabar/status                   online | offline   (app sets an LWT of "offline")
+#   ultrabar/page                     media | climate | blinds | lights | tv | ...
+#   ultrabar/last_used                ISO 8601 timestamp of the last touch/key event
+#   ultrabar/sensecube/presence       ON | OFF
+#   ultrabar/sensecube/lux            number
+#   ultrabar/sensecube/temperature    number, degC
+#   ultrabar/sensecube/humidity       number, %
+# SenseCube sensors only appear if the unit turns up; until then they sit "unknown", which is fine.
+# Names are short ("Online") and default_entity_id pins the ids, because a named device would otherwise prefix them
+# (binary_sensor.ultrabar_x_club_online). default_entity_id needs HA 2025.10+. Confirm the ids after the MQTT reload.
+# last_used must be a timezone-aware ISO 8601 string (device_class timestamp), e.g. 2026-12-10T17:00:00+11:00.
+# ---------------------------------------------------------------------------------------------
+# B9 (2026-12-12): the bar now announces these itself with MQTT discovery (one device message on
+# homeassistant/device/ultrabar_x_club/config, retained), using the SAME unique_ids and default_entity_ids, plus noise,
+# radar raw/rate, SenseCube tap and VivoCube press events. So this YAML mqtt: block is gone: HA refuses a discovered
+# entity whose unique_id a YAML entity already holds. Deploy order: copy this file, reload MQTT (Developer tools >
+# YAML > "MQTT"), THEN let the bar connect. Entity ids stay as they were (the registry keeps them by unique_id).
+# ---------------------------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------------------------
+# DRAFT, added by B4 (review finding 8): both-blinds scripts. script.open_blinds/close_blinds only move cover.blinds
+# (Sofa), so "both blinds" in the app needs the sheer pane too. UNTESTED: confirm on the real blinds while in the room
+# whether cover.sheer_blinds is inverted like cover.blinds (if so swap open/close below), and check script.club_blinds_all
+# first, it may already cover both. The app can call these two instead of cover.open/close on cover.sheer_blinds.
+# ---------------------------------------------------------------------------------------------
+script:
+  # Scenes from the bar must not switch the main Club downlights on :
+  # remember light.downlights, recall the scene, then put the downlights back if they were off.
+  ultrabar_scene:
+    alias: "UltraBar scene (keeps downlights as they were)"
+    mode: restart
+    fields:
+      scene: {description: "scene entity id"}
+    sequence:
+      - variables:
+          down_was_on: "{{ is_state('light.downlights', 'on') }}"
+      - action: scene.turn_on
+        target: {entity_id: "{{ scene }}"}
+      - if: "{{ not down_was_on }}"
+        then:
+          - delay: {milliseconds: 700}
+          - action: light.turn_off
+            target: {entity_id: light.downlights}
+            data: {transition: 0}
+  ultrabar_blinds_both_open:
+    alias: "UltraBar blinds open (both)"
+    icon: mdi:blinds-open
+    mode: single
+    sequence:
+      - action: script.open_blinds
+      - action: cover.open_cover
+        target: {entity_id: cover.sheer_blinds}
+  ultrabar_blinds_both_close:
+    alias: "UltraBar blinds close (both)"
+    icon: mdi:blinds
+    mode: single
+    sequence:
+      - action: script.close_blinds
+      - action: cover.close_cover
+        target: {entity_id: cover.sheer_blinds}

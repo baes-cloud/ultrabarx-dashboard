@@ -1,0 +1,275 @@
+<div align="center">
+
+<img src="screenshots/hero.png" alt="BÆO Bar on the Sanytron UltraBar X: Media, Lights, TV with 2:3 movie poster, and the companion VivoCube cards" width="100%">
+
+**A fast, native Home Assistant dashboard for the Sanytron UltraBar X modular command strip.**<br>
+Written from scratch in Kotlin and Jetpack Compose for the 1424 × 280 CoreBar, KnobKey, DotKey, SenseCube, and VivoCube.<br>
+No cloud, no WebView, no vendor lock-in.
+
+[![CI](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/badge/version-v1.0.0-8CBDB5)](CHANGELOG.md)
+![Android 10](https://img.shields.io/badge/Android-10%20(API%2029)-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-WebSocket%20%2B%20MQTT-18BCF2?logo=homeassistant&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+[Features](#features) · [Hardware controls](#hardware-controls) · [VivoCube](#vivocube-info-cube) · [Security](#security) · [Quick start](#quick-start) · [Under the hood](#under-the-hood) · [Docs](#documentation)
+
+</div>
+
+---
+
+## Why this exists
+
+The Sanytron UltraBar X is lovely tabletop hardware: a 7-inch 1424 × 280 Android 10 touch strip with magnetic snap-on modules (a detented rotary encoder, three mechanical macro keys, a 24 GHz radar/environment cube, and a 2-inch AMOLED satellite cube). Its stock software is still young and leaves big gaps for a smart home.
+
+- The stock Home Assistant app requires an **admin token**, omits covers, locks, scripts, media players, and input booleans, and splits your rooms across disconnected mini-apps.
+- It keeps **SenseCube** readings trapped on the bar instead of exposing them to Home Assistant, and has no way to drive **VivoCube** cards from live home alerts, alarms, or intercom rings.
+
+**BÆO Bar** replaces the daily control surface with one cohesive, sofa-readable Sea glass Night interface that runs alongside LineOS (never replacing the HOME launcher, so the module bus stays healthy) and speaks directly to Home Assistant over one standard WebSocket plus local MQTT.
+
+|  | Stock UltraBar X apps | BÆO Bar |
+| --- | --- | --- |
+| Home Assistant auth | Admin token required for stock HA app | Non-admin local-only user, runtime-only token |
+| Media & multi-room | Separate Sonos / MA Mate apps | Pinned Now Playing, one-tap mixes, room volume dials, full in-app Media Browser |
+| TV & Plex | Template switches only | Auto-switches Now Playing & screensaver to 2:3 TV/Plex movie posters |
+| Blinds & Locks | Not native in stock HA app | Multi-stop blind rails + lock-only hardware safety (1.5 s on-screen hold to unlock) |
+| Voice assistant | Cloud assistant (DashScope) | Local Home Assistant Assist push-to-talk + STT-only music search |
+| SenseCube to HA | On-bar widget only | MQTT auto-discovery (temp, humidity, lux, dB noise, radar presence, shock taps) |
+| VivoCube | Static PC-deployed widgets | Live info cube (alarms, calendar, 60 s gated intercom let-in, washer/leak alerts) |
+| Glass UI on Android 10 | Flat cards | Zero-`RenderEffect` bilinear colour field + frosted overlays + contrast-tested art blur |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Bar["UltraBar X CoreBar (1424 × 280 · Android 10)"]
+        Modules["KnobKey · DotKey<br/>SenseCube"] -->|"LineOS Plugin SDK<br/>+ logcat bridge"| App["BÆO Bar<br/>(Compose · Sea glass Night)"]
+        Touch["Touchscreen + Mic"] --> App
+        App -->|"LVGL RGB565 .tgz<br/>:8080 upload / :7431 layers"| Cube["VivoCube<br/>(240 × 240 AMOLED)"]
+    end
+    App <-->|"WebSocket<br/>subscribe_entities · call_service · Assist"| HA["Home Assistant"]
+    App -->|"MQTT 3.1.1<br/>HA Auto-Discovery"| Broker["MQTT Broker"]
+    App -.->|"Optional LAN HTTP"| Sets["Bæo Sets<br/>(Local Library)"]
+    HA --> Sonos["Sonos · Music Assistant"]
+    HA --> TV["TV · Plex · Google TV"]
+    HA --> Home["Lights · Blinds · Climate<br/>Lock · Intercom · Alerts"]
+```
+
+## Features
+
+### The five pages + Apps drawer
+
+A single 48 dp glass pill track spans the top with a sliding accent bead. The active page takes the left two-thirds; **Now Playing** stays pinned on the right over its blurred artwork. Tapping the **BÆO** wordmark opens installed native apps; holding it for 2 seconds opens PIN-protected Settings.
+
+#### Media & pinned Now Playing
+<img src="screenshots/media.png" alt="Media page with album-art mix shortcuts, room join chips, Library button, and pinned Now Playing" width="100%">
+
+- **One-tap mixes + Sets collage:** Eight full-bleed cover shortcuts with high-contrast scrims and a `N fresh` badge when new weekly picks arrive.
+- **Room chips:** Tap any room to join or drop it from the main speaker group; joined rooms highlight in sea-glass accent and display their live volume.
+- **Pinned Now Playing:** Works over blurred artwork on the right third of every page, with a single volume summary line (tap it from any page to summon the room dials) and 48 dp transport buttons.
+
+#### In-app Media Browser & Voice Search
+| Library root | Sets wall (knob focus & filters) |
+| :---: | :---: |
+| <img src="screenshots/library.png" alt="Media browser library root" width="100%"> | <img src="screenshots/sets.png" alt="Sets browser with filter chips and duration badges" width="100%"> |
+
+| Set detail & enqueue actions | Play-in room selector |
+| :---: | :---: |
+| <img src="screenshots/set-page.png" alt="Set detail page with Play now, Play next, Add to queue" width="100%"> | <img src="screenshots/play-in.png" alt="Play in room selector" width="100%"> |
+
+- **Unified library:** Combines an optional LAN Sets server (Sets, Fresh, MOS, Albums, Shows) with Music Assistant (`media_player/browse_media` for Playlists, Artists, Albums, Radio) and Sonos Favourites.
+- **5-step artwork chain:** Own cover -> parent album / 2×2 playlist mosaic -> bundled mix art -> artist/DJ photo -> deterministic Sea glass generated tile with Syne initial, decoded at tile size into an LRU + 30 MB disk cache.
+- **Knob navigation & letter jump:** Turn the KnobKey to move focus; fast turns jump 3 tiles or step A–Z with an oversized letter bubble.
+- **STT-only voice search:** Hold the mic button or DotKey small top key to search across your library by voice without firing HA intents.
+
+#### Per-room Volume Dials
+<img src="screenshots/volume-dials.png" alt="Per-room 270-degree volume dials popup" width="100%">
+
+- Turning the KnobKey on Media (or TV when routed to the speakers) opens 270-degree room dials over the page.
+- By default the knob adjusts the whole group together; tap any joined room dial to isolate the knob to that room alone (`media_player.volume_set`, debounced), or tap an unjoined dial to join it. Hides automatically 4 seconds after the last input.
+
+#### Lights & adaptive Light Control Popup
+| Lights & Scenes | Long-press Light Popup |
+| :---: | :---: |
+| <img src="screenshots/lights.png" alt="Lights page with yellow lit lamps, brightness bars, deep rose All off, and scene chips" width="100%"> | <img src="screenshots/light-popup.png" alt="Long-press light popup with brightness slider, colour swatches, and white Kelvin strip" width="100%"> |
+
+- **Instant sofa status:** Lit lamps glow in Sea glass yellow (`#F5D76E`) with a bottom brightness bar; `All off` sits in deep rose glass so it stands apart from normal toggles.
+- **Adaptive long-press popup:** Long-press any lamp to inspect only what that fixture actually supports (`supported_color_modes`): brightness bar, colour swatches, and warm-to-cool white temperature strip, with live KnobKey dimming.
+
+#### Climate & Blinds
+| Climate | Blinds |
+| :---: | :---: |
+| <img src="screenshots/climate.png" alt="Climate page with setpoint dial, inside temperature, HVAC modes, fan speeds, and balcony door status" width="100%"> | <img src="screenshots/blinds.png" alt="Blinds page with Sofa and Sheer stop rails and Open/Close all controls" width="100%"> |
+
+- **Climate:** 270-degree setpoint gauge (16–32 °C, knob-controlled with 600 ms debounce), large tabular inside temperature, HVAC and fan mode chips, and balcony door open/shut indicator.
+- **Blinds:** Separate Sofa (blackout, inverted cover handling) and Sheer rails with 0 / 25 / 50 / 75 / 100% stops, active knob-row border, hold-to-move/stop support, and one-tap Open all / Close all.
+
+#### TV, Lock Safety & 2:3 Movie Poster Mode
+<img src="screenshots/tv-poster.png" alt="TV page with 2:3 movie poster in Now Playing, app launchers, Lock/Unlock, and Auto lights" width="100%">
+
+- **Automatic 2:3 video posters:** When the main speaker is playing TV audio and Plex or Cast reports an active film or episode, Now Playing (and the screensaver) automatically switches to the video player with a 2:3 poster, app/season-episode subtitle, and redirected play/pause/skip controls.
+- **Lock-only quick tap, hold to unlock:** Tapping **Lock** locks the door immediately. **Unlock** requires a deliberate 1.5-second on-screen press-and-hold with live fill feedback, and is never bound to any hardware key.
+
+#### Screensavers, Alerts, Voice & Apps
+| Clock screensaver (music) | Clock screensaver (TV movie poster) |
+| :---: | :---: |
+| <img src="screenshots/screensaver.png" alt="Night clock screensaver with album art" width="100%"> | <img src="screenshots/screensaver-poster.png" alt="Night clock screensaver with 2:3 movie poster" width="100%"> |
+
+| Intercom doorbell alert (with camera toggle) | Work alarm overlay |
+| :---: | :---: |
+| <img src="screenshots/doorbell.png" alt="Doorbell overlay with camera view and hold-to-let-in" width="100%"> | <img src="screenshots/work-alarm.png" alt="Work alarm ringing overlay with Snooze and Stop" width="100%"> |
+
+| Local Assist push-to-talk | Installed native Apps drawer |
+| :---: | :---: |
+| <img src="screenshots/voice.png" alt="Push-to-talk local Assist voice card" width="100%"> | <img src="screenshots/apps.png" alt="Installed native apps launcher" width="100%"> |
+
+- **Screensaver:** Activates after 3 minutes idle (configurable) and resets the page back to Media. Uses Manrope 300 tabular numerals, date, outside temperature, door/washer status, and large Now Playing art. Any waking touch or turn is swallowed so nothing underneath fires by accident.
+- **Prioritised alerts:** Water leak, intruder, intercom doorbell (refreshes camera proxy every 2 s, tap to toggle entrance/front-door camera, hold to let in), lock jammed, door left unlocked, and washer done.
+- **Local Assist voice:** Streams 16 kHz PCM16 audio over the HA WebSocket strictly to your chosen local pipeline (refusing silent fallback to cloud pipelines).
+
+---
+
+## VivoCube info cube
+
+<div align="center">
+<img src="screenshots/cube-cards.png" alt="VivoCube 240x240 cards: Idle alarm and calendar, quiet Idle, Intercom Door, Work Alarm, Washing done, Water leak, Front door unlocked, Done" width="760">
+</div>
+
+The 2-inch 240 × 240 AMOLED **VivoCube** runs as a companion glanceable info cube rendered right on the CoreBar:
+
+1. **Intercom Door (highest priority):** Appears when the building intercom rings within the last 60 seconds. **Hold = let in** (triple-gated: cube card check + app-side 60 s ring check + HA-side 60 s re-check and Logbook audit; never touches the apartment lock).
+2. **Work Alarm:** Appears while the house wake alarm is ringing or snoozed (**tap = snooze 5 min, hold = stop for today**).
+3. **Home Alerts & Laundry:** Water leak, intruder, jammed/unlocked door, and washing done (**tap = dismiss on cube** without clearing HA flags).
+4. **Sofa-Readable Idle:** Full-width next alarm time, secondary phone alarm tag when different, and a full-bleed tinted event band with the next calendar event today or tomorrow.
+5. **LineOS leak protection:** Supports `:7431` TLS pairing (TOFU certificate pinning) to upload all 6 cards once and switch via property 9 with zero extra uploads, plus a per-launcher-PID `LeakGuard` capping uploads well below LineOS 1.0.10's 100-callback limit.
+
+---
+
+## Hardware controls
+
+| Input | Action |
+| --- | --- |
+| **KnobKey turn** | Contextual to the current page: group/room volume (Media/Apps/TV), AC setpoint 16–32 °C (Climate), blind stops 0/25/50/75/100% (Blinds), dim lit lamps (Lights), dim active lamp (Light popup), scroll/letter-jump (Media browser) |
+| **KnobKey press / ×2 / ×3** | Play-pause / Next / Previous (or open Playlists when idle; open/play/back inside Media browser; snooze when Work Alarm rings) |
+| **KnobKey hold** | Playlists picker (or reopen Media browser if used within 2 min); Blinds move/stop (`script.blinds_hold`); Stop Work Alarm |
+| **DotKey big pill** | Next page · **Hold:** jump to Media (also brings app to foreground from other apps) |
+| **DotKey small top** | TV on · **Double:** Plex · **Hold:** push-to-talk local Assist (or voice search inside Media browser) |
+| **DotKey small bottom** | Cycle lighting scenes · **Hold:** All lights off |
+| **SenseCube tap / ×2** | Bind `baeo.wake` (single tap: wake to Media) and `baeo.screen_off` (double tap: black screen, modules stay live) in UltraWorkSpace |
+| **BÆO wordmark** | **Tap:** Apps drawer · **Hold 2 s:** PIN-protected Settings |
+
+---
+
+## Security
+
+Treat the UltraBar X CoreBar like an untrusted LAN appliance: LineOS runs an `eng` build with root Wi-Fi ADB (`5555`), an unauthenticated `:8080` VivoCube upload endpoint, and a shared TLS key on `:7431`.
+
+- **Zero credentials in source or APK:** HA URL, HA token, MQTT host/user/password, and VivoCube serial are configured only at runtime (Settings screen or one-shot `import.json`, which the app consumes into private storage and immediately deletes). `android:allowBackup="false"`.
+- **PIN-locked Settings & host-change secret wipe:** First Settings open prompts for a 4–8 digit PIN (stored only as a salted SHA-256 hash; 5 wrong attempts lock out for 60 s). Changing the HA host clears any saved HA token; changing the MQTT broker/user clears the saved password.
+- **LAN-only plaintext guard (`UrlPolicy`):** `http://` / `ws://` is allowed only to RFC 1918 and `.local`/`.lan`/`.home.arpa` hosts; external hosts require `https://` / `wss://`.
+- **Least-privilege tokens:** Use a dedicated local-only non-admin HA user and a topic-scoped MQTT user (`ha/README.md`). Never use an owner/admin token or deploy debug builds with live credentials.
+- **Firewall the bar:** Give the CoreBar a static DHCP lease and restrict LAN access to ports `5555`, `7431`, and `8080` to your workstation only.
+
+<img src="screenshots/settings.png" alt="PIN-protected Settings screen with Home Assistant, Bar, Voice, MQTT, VivoCube, and Apps sections" width="100%">
+
+---
+
+## Quick start
+
+### 1. Clone and test (runs offline against the demo house)
+
+```bash
+git clone https://github.com/baes-cloud/ultrabarx-dashboard.git
+cd ultrabarx-dashboard
+./gradlew testDebugUnitTest lintDebug assembleRelease
+```
+
+- Debug builds (`./gradlew assembleDebug`) boot directly into an offline **Demo House** with keyboard keys mapped to the physical modules (`1`/`2`/`3` = DotKey, `[`/`]` = KnobKey turn, `Space`/`Enter` = KnobKey press/hold).
+- **Customize entities:** All Home Assistant entity IDs live in one file: [`src/main/java/cloud/baes/ultrabar/core/Entities.kt`](src/main/java/cloud/baes/ultrabar/core/Entities.kt). Optional companion HA packages are in [`ha/`](ha/README.md).
+
+### 2. Sideload onto the CoreBar
+
+```bash
+adb connect YOUR_BAR_IP:5555
+adb install -r build/outputs/apk/release/UltraBar-release.apk
+
+# Required so LineOS's PluginService can bring the dashboard forward
+adb shell appops set cloud.baes.ultrabar SYSTEM_ALERT_WINDOW allow
+
+# Optional: push-to-talk mic, SenseCube/VivoCube log bridge, leak-guard dumpsys, persistent Wi-Fi ADB
+adb shell pm grant cloud.baes.ultrabar android.permission.RECORD_AUDIO
+adb shell pm grant cloud.baes.ultrabar android.permission.READ_LOGS
+adb shell pm grant cloud.baes.ultrabar android.permission.DUMP
+adb shell pm grant cloud.baes.ultrabar android.permission.WRITE_SECURE_SETTINGS
+```
+
+### 3. Provision credentials (without typing on the strip)
+
+Copy [`import.json.example`](import.json.example) to `import.json` (gitignored), fill in your own HA URL, non-admin token, MQTT credentials, and VivoCube serial, then push it once:
+
+```bash
+adb push import.json /sdcard/Android/data/cloud.baes.ultrabar/files/import.json
+adb shell am force-stop cloud.baes.ultrabar
+adb shell am start -n cloud.baes.ultrabar/.MainActivity
+rm import.json
+```
+
+Or use the included Python CLI helper in [`tools/`](tools/README.md) (`probe`, `backup`, `install`, `check`).
+
+---
+
+## Under the hood
+
+<details>
+<summary><b>Project structure</b></summary>
+
+```text
+src/main/java/cloud/baes/ultrabar/
+├── UltraBarApp.kt          # AppGraph wiring (HA, browser, voice, MQTT, VivoCube, logcat)
+├── MainActivity.kt         # Window host, backlight control, emulator keyboard bridge
+├── BootReceiver.kt         # Boot hook + Wi-Fi ADB keeper
+├── AdbKeeper.kt            # Keeps Wi-Fi ADB enabled across reboots (WRITE_SECURE_SETTINGS)
+├── plugin/                 # LineOS PluginService (Qinkunex ultrabarx-integration-sdk:1.1.1)
+├── input/                  # ModuleEventBus, SdkEventParser, FakeModuleEvents, KeyGestures, BarLog
+├── core/                   # Controller, Entities, KeyMap, Alerts, Backlight, LightCaps, SettingsSecurity
+├── ha/                     # Epoch-safe HaClient WebSocket, EntityCache, DemoHa
+├── browser/                # MediaBrowser, SetsApi, MaBrowse, ArtChain, Thumbs
+├── cube/                   # InfoCube, CubeModel, CubeRenderer, CubePackage, CubeLink, CubeGestures
+├── mqtt/                   # Zero-dependency MQTT 3.1.1 client, HaDiscovery, SenseFilters
+├── voice/                  # Local HA Assist VoiceSession, AndroidMic, ToneAlertSounds
+└── ui/                     # BarScreen, Pages, NowPlaying, Backdrop, ArtBlur, BrowserUi, LightPopup, VolumeDial, SettingsScreen
+```
+
+</details>
+
+<details>
+<summary><b>Testing & screenshot verification</b></summary>
+
+- **292 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
+  - `BackdropTest` and `ArtBlurTest` mathematically enforce >= 4.5:1 text contrast over the brightest pixel of every backdrop tint and pure-white/yellow/cyan album art.
+  - `SettingsSecurityTest` verifies LAN-only HTTP policy, host-change token/password wiping, and salted PIN hashing/lockout.
+  - `InfoCubeTest`, `CubeLogicTest`, `CubeLinkTest`, and `CubePackageTest` pin LVGL RGB565 packaging, triple-gated let-in, and the LineOS upload-leak guard.
+  - `ScreenshotTest`, `B10ScreenshotTest`, `B12ScreenshotTest`, and `CubeCardsTest` render every 1424 × 280 page and 240 × 240 cube card headlessly via Roborazzi.
+
+</details>
+
+## Documentation
+
+| Doc | What's in it |
+| --- | --- |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | LineOS plugin service, CAN/logcat bridge, zero-`RenderEffect` glass rendering, VivoCube protocol, and security model |
+| [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md) | UltraBar X first-boot sequence, firmware updates, and running UltraWorkSpace on Linux (Wine) and macOS |
+| [`ha/README.md`](ha/README.md) | Companion Home Assistant packages (`ultrabar.yaml`, `ultrabar_cube.yaml`), MQTT discovery topics, and least-privilege credentials |
+| [`tools/README.md`](tools/README.md) | `ultrabar_setup.py` CLI (`probe`, `backup`, `install`, `check`) + offline `fake_adb.py` shim |
+| [`CHANGELOG.md`](CHANGELOG.md) | Feature and milestone history |
+
+## Credits
+
+- **Sanytron** for the UltraBar X hardware and the MIT-licensed [ultrabarx-integration-sdk](https://github.com/Qinkunex/ultrabarx-integration-sdk).
+- **The UltraBar X developer community** ([UltraWorkspaceMac](https://github.com/DeNoronha/UltraWorkspaceMac), [UltraDAW](https://github.com/elionaz/ultradaw), and the Sanytron forum) for documenting the `:7431` / `:8080` protocols, AVD dimensions, and LineOS security findings.
+- Sibling project: [baes-cloud/astrion-dashboard](https://github.com/baes-cloud/astrion-dashboard) for the Sanytron Astrion HA100 smart remote.
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE). Manrope and Syne fonts are bundled under the SIL Open Font License (see [`licenses/`](licenses/)).

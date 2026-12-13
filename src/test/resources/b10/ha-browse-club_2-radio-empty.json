@@ -1,0 +1,19 @@
+{
+ "id": 5,
+ "type": "result",
+ "success": true,
+ "result": {
+  "title": "Radio stations",
+  "media_class": "directory",
+  "media_content_type": "music_assistant",
+  "media_content_id": "radio",
+  "children_media_class": "music",
+  "can_play": false,
+  "can_expand": true,
+  "can_search": true,
+  "search_media_classes": null,
+  "thumbnail": null,
+  "not_shown": 0,
+  "children": []
+ }
+}
