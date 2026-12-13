@@ -28,9 +28,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import cloud.baes.ultrabar.ui.isTvAudioInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -254,5 +257,139 @@ class PlexBrowserTest {
         assertEquals("play_media", c.service)
         assertEquals("media_player.test_plex", c.entityId)
         assertEquals("plex://demo-plex-machine/888?resume=1", c.data["media_content_id"])
+    }
+
+    // ---- regression tests for B14 live-hardware & static audit fixes -----------------------
+
+    @Test fun seasonShelfParsesParentKeyAndDrillsDirectlyIntoRequestedSeason() = runTest {
+        val seasonJson = Json.parseToJsonElement("""
+            {"MediaContainer":{"Metadata":[
+                {"ratingKey":"s3-sn2","type":"season","title":"Season 2","parentTitle":"Severance",
+                 "parentRatingKey":"s3","parentThumb":"/t/sev","leafCount":"10","viewedLeafCount":"2"}
+            ]}}
+        """).jsonObject
+        val items = PlexParse.entries(seasonJson, shelfStyle = true)
+        assertEquals(1, items.size)
+        val sn = items.single()
+        assertEquals("Severance", sn.title)
+        assertEquals("Season 2", sn.subtitle)
+        assertEquals("/t/sev", sn.thumb)
+        assertEquals("s3", sn.parentKey)
+        assertFalse(sn.wideThumb)
+
+        val (c, px) = demoRig()
+        c.openPlex(); runCurrent()
+        px.openEntry(sn); runCurrent()
+        val lv = px.state.value.level as PlexLevel.Show
+        assertEquals("s3", lv.key)
+        assertEquals("s3-sn2", lv.initialSeasonKey)
+        assertEquals(1, px.state.value.pickedSeason["s3"])
+    }
+
+    @Test fun allShelvesUsePosterStyleAndEmptyUnwatchedDoesNotRefetch() = runTest {
+        val shelfStyles = mutableListOf<Pair<String, Boolean>>()
+        var libraryCalls = 0
+        var failChildren = true
+        var searchCalls = 0
+        val fake = object : PlexSource {
+            override val configured = true
+            override val hostLabel = "http://plex.local:32400"
+            override suspend fun machineId() = "m1"
+            override suspend fun sections() = PlexUrl.DEFAULT_SECTIONS
+            override suspend fun shelf(path: String, shelfStyle: Boolean, limit: Int): PlexPage {
+                shelfStyles += path to shelfStyle
+                return PlexPage(listOf(PlexEntry("e1", "episode", "Show", "S1E1", "/t/s", badge = "S1E1")), 1)
+            }
+            override suspend fun library(section: String, sort: PlexSort, start: Int, size: Int): PlexPage {
+                libraryCalls++
+                return PlexPage(emptyList(), total = 0)
+            }
+            override suspend fun children(ratingKey: String): List<PlexEntry>? =
+                if (failChildren) null
+                else if (ratingKey == "s1") listOf(PlexEntry("sn1", "season", "Season 1", "1 ep", "/t/s1"))
+                else listOf(PlexEntry("ep1", "episode", "Pilot", "S1E1", "/t/ep1", wideThumb = true, badge = "S1E1"))
+            override suspend fun search(query: String, limit: Int): Pair<List<Pair<String, List<PlexEntry>>>, String?> {
+                searchCalls++
+                return listOf("Movies" to listOf(PlexEntry("m1", "movie", "Dune", "2021", "/t/m1"))) to null
+            }
+            override fun thumbUrl(thumb: String, widthPx: Int, heightPx: Int) = thumb
+        }
+
+        val ha = DemoHa()
+        val settings = MutableStateFlow(Settings(demo = false, plexUrl = "http://plex.local:32400"))
+        val px = PlexBrowser(backgroundScope, ha, settings, sourceFor = { fake })
+        px.open(); runCurrent()
+        px.selectShelf(PlexShelf.NEW_TV); runCurrent()
+        px.selectShelf(PlexShelf.ADDED_TV); runCurrent()
+        px.selectShelf(PlexShelf.ADDED_MOVIES); runCurrent()
+        assertEquals(4, shelfStyles.size)
+        assertTrue("All four shelves must request shelfStyle=true", shelfStyles.all { it.second })
+
+        // Empty Unwatched library must fetch exactly once (no infinite paging loop on total == 0).
+        val lv = PlexLevel.Library(PlexUrl.DEFAULT_SECTIONS[0], PlexSort.UNWATCHED)
+        px.openSection(lv.section, PlexSort.UNWATCHED); runCurrent()
+        px.loadMoreLibrary(lv); runCurrent()
+        px.loadMoreLibrary(lv); runCurrent()
+        assertEquals(1, libraryCalls)
+
+        // Transient children() == null sets showErrors without caching emptyList; refresh recovers.
+        px.openEntry(PlexEntry("s1", "show", "Test Show", "2024", null)); runCurrent()
+        assertNotNull(px.state.value.showErrors["s1"])
+        assertNull(px.state.value.seasons["s1"])
+        failChildren = false
+        px.refreshCurrent(); runCurrent()
+        assertNull(px.state.value.showErrors["s1"])
+        assertEquals(1, px.state.value.currentEntries().size)
+
+        // openSearch(query) and heard(text) each trigger exactly one search (no duplicate calls).
+        px.openSearch("dune"); runCurrent()
+        assertEquals(1, searchCalls)
+        px.voiceSearch = { true }
+        px.startVoiceSearch(); runCurrent()
+        px.heard("arrival"); runCurrent()
+        assertEquals(2, searchCalls)
+        assertTrue(px.state.value.level is PlexLevel.Search)
+        assertFalse(px.state.value.stack.dropLast(1).any { it is PlexLevel.Search })
+    }
+
+    @Test fun liveSourceReusesSingleInstanceAndVoiceStopRunsOnBackAndClose() = runTest {
+        val ha = DemoHa()
+        val settings = MutableStateFlow(Settings(demo = false, plexUrl = "http://plex.local:32400"))
+        val c = Controller(backgroundScope, ha, settings, clock = { testScheduler.currentTime + 1_000_000 })
+        val px = PlexBrowser(backgroundScope, ha, settings, clock = { testScheduler.currentTime + 1_000_000 })
+        c.plex = px
+        assertSame(px.source(), px.source())
+
+        var stops = 0
+        px.voiceSearch = { true }
+        px.voiceStop = { stops++ }
+
+        px.open(); runCurrent()
+        px.startVoiceSearch(); runCurrent()
+        assertTrue(px.state.value.listening)
+        px.back(); runCurrent()
+        assertEquals(1, stops)
+        assertFalse(px.state.value.listening)
+
+        px.startVoiceSearch(); runCurrent()
+        px.close(); runCurrent()
+        assertEquals(2, stops)
+        assertFalse(px.state.value.listening)
+
+        // Opening Settings dismisses an active volume popup.
+        c.onModuleEvent(ModuleEvent.Rotate(+1)); runCurrent()
+        assertTrue(c.state.value.volumeShown)
+        c.openSettings(true); runCurrent()
+        assertFalse(c.state.value.volumeShown)
+    }
+
+    @Test fun tvAudioInputDetectionDistinguishesTvFromMusicAndVideo() {
+        val tvSource = EntityState("media_player.club", "playing", JsonObject(mapOf("source" to JsonPrimitive("TV"), "media_title" to JsonPrimitive("TV"))))
+        val music = EntityState("media_player.club", "playing", JsonObject(mapOf("media_title" to JsonPrimitive("Club Mix"), "media_artist" to JsonPrimitive("DJ"))))
+        val plexMovie = EntityState("media_player.plex", "playing", JsonObject(mapOf("media_content_type" to JsonPrimitive("movie"), "media_title" to JsonPrimitive("Arrival"))))
+        assertTrue(isTvAudioInput(tvSource))
+        assertFalse(isTvAudioInput(music))
+        assertFalse(isTvAudioInput(plexMovie))
+        assertFalse(isTvAudioInput(null))
     }
 }

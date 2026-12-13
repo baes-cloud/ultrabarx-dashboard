@@ -23,6 +23,7 @@ data class PlexEntry(
     val resume: Boolean = false,
     val wideThumb: Boolean = false,
     val badge: String? = null,
+    val parentKey: String? = null,
 ) {
     val playable: Boolean get() = type == "movie" || type == "episode" || type == "clip"
 }
@@ -144,6 +145,20 @@ object PlexParse {
                 resume = resume,
                 wideThumb = false,
                 badge = se,
+                parentKey = m.s("parentRatingKey"),
+            )
+        }
+        if (shelfStyle && type == "season") {
+            return PlexEntry(
+                key = key,
+                type = type,
+                title = m.s("parentTitle") ?: m.s("title") ?: "?",
+                subtitle = m.s("title").orEmpty(),
+                thumb = m.s("parentThumb") ?: m.s("thumb"),
+                watched = watched,
+                resume = resume,
+                wideThumb = false,
+                parentKey = m.s("parentRatingKey"),
             )
         }
 
@@ -163,6 +178,7 @@ object PlexParse {
             resume = resume,
             wideThumb = type == "episode",
             badge = if (type == "episode") se else null,
+            parentKey = m.s("parentRatingKey"),
         )
     }
 

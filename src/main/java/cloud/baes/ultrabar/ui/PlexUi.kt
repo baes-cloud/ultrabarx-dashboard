@@ -102,6 +102,7 @@ fun PlexPanel(px: PlexBrowser, s: PlexState, c: Controller) {
                 PlexLevel.Listening -> PlexListeningPanel(px, Modifier.fillMaxSize())
                 is PlexLevel.Shelves -> PlexEntryRow(
                     px = px,
+                    levelKey = lv,
                     entries = s.shelves[lv.shelf]?.items.orEmpty(),
                     focus = s.focus,
                     loading = s.loadingKey == "shelf:${lv.shelf.name}",
@@ -114,6 +115,7 @@ fun PlexPanel(px: PlexBrowser, s: PlexState, c: Controller) {
                     val page = s.libraries[lv.pageKey]
                     PlexEntryRow(
                         px = px,
+                        levelKey = lv,
                         entries = page?.items.orEmpty(),
                         focus = s.focus,
                         loading = s.loadingKey == lv.pageKey && (page == null || page.items.isEmpty()),
@@ -129,13 +131,15 @@ fun PlexPanel(px: PlexBrowser, s: PlexState, c: Controller) {
                     val picked = s.pickedSeason[lv.key] ?: 0
                     val season = seasons?.getOrNull(picked)
                     val eps = season?.let { s.episodes[it.key] }
+                    val err = s.showErrors[lv.key]
                     PlexEntryRow(
                         px = px,
+                        levelKey = lv to picked,
                         entries = eps.orEmpty(),
                         focus = s.focus,
-                        loading = seasons == null || (season != null && eps == null),
-                        error = null,
-                        emptyText = "No episodes",
+                        loading = err == null && (seasons == null || (season != null && eps == null)),
+                        error = err,
+                        emptyText = err ?: "No episodes",
                         onRetry = { px.refreshCurrent() },
                         onTap = { c.touch(); px.openEntry(it) },
                     )
@@ -296,11 +300,11 @@ private fun PlexPillChip(label: String, selected: Boolean, icon: ImageVector? = 
     val fg = if (selected) p.onAccent else p.ink
     Row(
         Modifier.fillMaxHeight().clip(Round10).background(if (selected) p.accent else p.glass)
-            .tap(onClick = onClick).padding(horizontal = 13.dp),
+            .tap(onClick = onClick).padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(17.dp), tint = if (selected) fg else p.accent)
+        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = if (selected) fg else p.accent)
         Txt(label, T.label(15.sp, if (selected) FontWeight.ExtraBold else FontWeight.SemiBold), fg)
     }
 }
@@ -308,6 +312,7 @@ private fun PlexPillChip(label: String, selected: Boolean, icon: ImageVector? = 
 @Composable
 private fun PlexEntryRow(
     px: PlexBrowser,
+    levelKey: Any,
     entries: List<PlexEntry>,
     focus: Int,
     loading: Boolean,
@@ -319,7 +324,8 @@ private fun PlexEntryRow(
 ) {
     val p = LocalPalette.current
     val list = rememberLazyListState()
-    LaunchedEffect(focus) { if (focus in entries.indices) list.animateScrollToItem((focus - 1).coerceAtLeast(0)) }
+    LaunchedEffect(levelKey) { list.scrollToItem(0) }
+    LaunchedEffect(focus) { if (px.knobUsed && focus in entries.indices) list.animateScrollToItem((focus - 1).coerceAtLeast(0)) }
     if (onNearEnd != null) {
         val nearEnd by remember(entries.size) {
             derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= entries.size - 8 }
@@ -377,7 +383,9 @@ private fun PlexSearchRow(px: PlexBrowser, s: PlexState, c: Controller) {
             }
         }
     }
+    LaunchedEffect(groups) { list.scrollToItem(0) }
     LaunchedEffect(s.focus) {
+        if (!px.knobUsed) return@LaunchedEffect
         val pos = flat.indexOfFirst { it is SearchSlot.Item && it.entryIndex == s.focus }
         if (pos >= 0) list.animateScrollToItem((pos - 1).coerceAtLeast(0))
     }
@@ -446,20 +454,29 @@ private fun PlexMediaTile(px: PlexBrowser, e: PlexEntry, modifier: Modifier, foc
         PlexPosterImage(px, e, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.38f to Color.Transparent, 1f to PlexScrim)))
 
-        // Top-left tag: Resume accent pill or S1E3 badge.
+        // Top-left tag: compact play icon + badge on narrow 2:3 posters so it never collides
+        // with the top-right WatchedMark; full "S1E3 · Resume" on 16:9 wide episode stills.
+        val compactResumeBadge = e.resume && e.badge != null && !e.wideThumb
         val topTag = when {
+            compactResumeBadge -> e.badge
             e.resume && e.badge != null -> "${e.badge} · Resume"
             e.resume -> "Resume"
             e.badge != null -> e.badge
             else -> null
         }
         if (topTag != null) {
-            Box(
-                Modifier.align(Alignment.TopStart).padding(6.dp).clip(PlexPill)
+            val pillFg = if (e.resume) p.onAccent else PlexOnScrim
+            Row(
+                Modifier.align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = 6.dp, end = if (e.watched) 30.dp else 6.dp)
+                    .clip(PlexPill)
                     .background(if (e.resume) p.accent else Color(0xCC121E24))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .padding(horizontal = if (compactResumeBadge) 6.dp else 8.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Txt(topTag, T.label(11.sp, FontWeight.ExtraBold), if (e.resume) p.onAccent else PlexOnScrim)
+                if (compactResumeBadge) Icon(Icons.Rounded.PlayArrow, null, Modifier.size(12.dp), tint = pillFg)
+                Txt(topTag, T.label(11.sp, FontWeight.ExtraBold), pillFg)
             }
         }
 
@@ -475,7 +492,7 @@ private fun PlexMediaTile(px: PlexBrowser, e: PlexEntry, modifier: Modifier, foc
 
         Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 7.dp)) {
             Txt(e.title, T.headline(if (e.wideThumb) 16.sp else 14.sp), PlexOnScrim, maxLines = 2, minSize = 12.sp)
-            if (e.subtitle.isNotBlank()) {
+            if (e.subtitle.isNotBlank() && e.subtitle != e.badge) {
                 Txt(e.subtitle, T.body(12.sp), PlexOnScrim.copy(alpha = 0.80f), maxLines = 1)
             }
         }

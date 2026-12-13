@@ -31,8 +31,10 @@ interface PlexSource {
 
 /** Direct LAN/HTTPS Plex Media Server client. Plain HTTP is restricted to LAN hosts by [UrlPolicy]. */
 class PlexApi(private val settings: () -> Settings) : PlexSource {
-    private val http = SetsApi.http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
-    private val json = Json { ignoreUnknownKeys = true }
+    companion object {
+        val http by lazy { SetsApi.http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build() }
+        val json = Json { ignoreUnknownKeys = true }
+    }
 
     private fun host(): String = settings().plexUrl.trim().trimEnd('/')
     private fun token(): String = settings().plexToken.trim()
@@ -161,7 +163,7 @@ object DemoPlexSource : PlexSource {
     private val onDeckItems = listOf(
         PlexEntry("m5", "movie", "Dune: Part Two", "2024", "/demo/plex/dune2", watched = false, resume = true),
         PlexEntry("e103", "episode", "3 Body Problem", "S1E3", "/demo/plex/3body", watched = false, resume = true, badge = "S1E3"),
-        PlexEntry("e311", "episode", "Severance", "S2E1", "/demo/plex/severance", watched = false, resume = true, badge = "S2E1"),
+        PlexEntry("e311", "episode", "Severance", "S2E1", "/demo/plex/severance", watched = true, resume = true, badge = "S2E1"),
         PlexEntry("m7", "movie", "Mad Max: Fury Road", "2015", "/demo/plex/madmax", watched = false),
         PlexEntry("m9", "movie", "The Grand Budapest Hotel", "2014", "/demo/plex/budapest", watched = false),
         PlexEntry("m1", "movie", "Arrival", "2016", "/demo/plex/arrival", watched = true),

@@ -2,6 +2,16 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.1
+
+### Bug fixes & live-hardware polish
+- **Plex On Deck badge & WatchedMark spacing:** Uses a compact play-arrow + episode badge (`▶ S1E6`) with right-side clearance on narrow 2:3 posters so resuming a previously watched episode never overlaps the top-right watched checkmark, and removes duplicate `S1E6` text under the title.
+- **TV audio input fallback tile:** Replaces the music-note monogram tile on `NowPlaying` and `Screensaver` with a dark Sea-glass harbour TV icon tile whenever the speaker is playing HDMI/optical `TV` input without video poster art.
+- **Plex `New TV` & `Added TV` shelves + season drill-down:** Uses 2:3 show poster style across all four shelves (not just On Deck) and supports opening grouped `season` items directly into the matching season inside `PlexLevel.Show`.
+- **Zero-allocation `PlexApi` reuse:** Moves `PlexApi`'s `OkHttpClient` and `Json` instances to companion singletons and reuses a single `PlexApi` instance per `PlexBrowser`, eliminating per-poster client allocations during scrolling.
+- **Empty `Unwatched` loop, show error recovery & stale cache fixes:** Prevents repeated fetches on empty `Unwatched` libraries (`total == 0`), surfaces transient `Show`/`Season` fetch errors with tap-to-retry instead of caching empty lists, stale-while-revalidates shelves on reopen, and invalidates cached Plex metadata when URL, token, or demo mode changes.
+- **Scroll, voice & overlay hygiene:** Resets horizontal `LazyRow` scroll offset when switching shelves/sorts/seasons or running a new search; prevents duplicate search requests and stacked search levels on voice results; stops active Whisper mic recording on `back()`/`close()`/`hide()`; dismisses an open volume popup when entering Settings or the PIN pad; and tightens header pill padding for servers with 4+ video libraries.
+
 ## v1.1.0
 
 ### New features

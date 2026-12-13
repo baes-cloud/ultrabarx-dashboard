@@ -617,8 +617,12 @@ private fun Screensaver(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, now
             }
             if (playing) {
                 // Bigger now playing on the clock (B8 option F): readable from the sofa.
+                val tvInput = isTvAudioInput(mp)
+                val art = rememberArt(playerArtPath(mp), ha)
+                val artMod = Modifier.fillMaxHeight().aspectRatio(if (video) 2f / 3f else 1f)
                 Row(Modifier.fillMaxHeight(0.86f).widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Art(playerArtPath(mp), ha, Modifier.fillMaxHeight().aspectRatio(if (video) 2f / 3f else 1f))
+                    if (art == null && (video || tvInput)) VideoFallbackPoster(isTvInput = tvInput, modifier = artMod)
+                    else ArtTile(art, artMod, mp.attrString("media_title") ?: "Club")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Txt(mp.attrString("media_title") ?: "", T.headline(24.sp), p.ink, maxLines = 2)
                         Txt((if (video) videoSubtitle(mp) else mp.attrString("media_artist")) ?: "", T.body(17.sp), p.mute)

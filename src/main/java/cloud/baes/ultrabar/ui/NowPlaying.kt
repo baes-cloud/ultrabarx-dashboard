@@ -65,7 +65,8 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
     val p = LocalPalette.current
     val mp = E.shownPlayer(e)
     val video = E.isVideo(mp)
-    // Films and shows get the poster in its own shape (B13), music keeps the square cover.
+    val tvInput = isTvAudioInput(mp)
+    // Films and shows get the poster in its own shape (B13), music and TV audio input keep the square cover.
     val artShape = if (video) 2f / 3f else 1f
     val state = mp?.state ?: "unavailable"
     val playing = state == "playing"
@@ -90,9 +91,9 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
         if (art != null) Image(art.blurred, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High, alpha = 0.9f)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.35f to Color.Transparent)))
         Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            // No picture from HA: video gets a dark harbour poster fallback; music uses the art chain.
+            // No picture from HA: video and TV audio input get a dark harbour tile; music uses the art chain.
             val b = c.browser
-            if (art == null && video) VideoFallbackPoster(title ?: "TV", Modifier.fillMaxHeight().aspectRatio(artShape))
+            if (art == null && (video || tvInput)) VideoFallbackPoster(isTvInput = tvInput, modifier = Modifier.fillMaxHeight().aspectRatio(artShape))
             else if (art == null && b != null && title != null) ArtImage(b, cloud.baes.ultrabar.browser.ArtReq.Titled(listOfNotNull(artist, title).joinToString(" - ")), Modifier.fillMaxHeight().aspectRatio(artShape))
             else ArtTile(art, Modifier.fillMaxHeight().aspectRatio(artShape), title ?: "Club")
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -150,16 +151,24 @@ fun ArtTile(art: ArtImages?, modifier: Modifier = Modifier, title: String = "Clu
     else GeneratedTile(title, modifier.clip(Round10))
 }
 
-/** Semantic 2:3 dark harbour poster placeholder when TV/Plex video has no artwork yet. */
+/** True when the Sonos speaker itself is playing HDMI/optical TV audio (not a video player with poster art). */
+fun isTvAudioInput(mp: cloud.baes.ultrabar.ha.EntityState?): Boolean {
+    if (mp == null || E.isVideo(mp)) return false
+    return mp.attrString("source").equals("TV", ignoreCase = true) ||
+        mp.attrString("media_title").equals("TV", ignoreCase = true)
+}
+
+/** Semantic dark harbour tile placeholder when TV input or Plex/Cast video has no artwork yet. */
 @Composable
-private fun VideoFallbackPoster(title: String, modifier: Modifier = Modifier) {
+fun VideoFallbackPoster(isTvInput: Boolean = false, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
+    val icon = if (isTvInput) BarIcons.tv["TV on"]!! else BarIcons.tv["Plex"]!!
     Box(
         modifier.clip(Round10).background(Brush.verticalGradient(listOf(Color(0xFF213F4D), Color(0xFF16242B))))
             .border(1.dp, Color.White.copy(alpha = 0.10f), Round10),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(BarIcons.tv["Plex"] ?: BarIcons.tv["TV on"]!!, null, Modifier.size(40.dp), tint = p.accent.copy(alpha = 0.72f))
+        Icon(icon, null, Modifier.size(if (isTvInput) 52.dp else 40.dp), tint = p.accent.copy(alpha = 0.78f))
     }
 }
 

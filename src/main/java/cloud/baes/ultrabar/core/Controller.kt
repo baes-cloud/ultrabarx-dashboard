@@ -436,6 +436,7 @@ class Controller(
 
     fun openSettings(open: Boolean) {
         touch()
+        if (open) hideVolume()
         _state.update { it.copy(settingsOpen = open, pin = null) }
     }
 
@@ -443,6 +444,7 @@ class Controller(
 
     fun requestSettings() {
         touch()
+        hideVolume()
         val l = pinLock ?: return openSettings(true)
         _state.update { it.copy(pin = PinPrompt(if (l.hasPin) PinMode.ENTER else PinMode.SET)) }
     }

@@ -33,8 +33,8 @@ sealed interface PlexLevel {
         val pageKey: String get() = "${section.key}:${sort.name}"
     }
 
-    /** TV show drill-down: season chips (starting on first unwatched) + 16:9 episode cards. */
-    data class Show(val key: String, val title: String) : PlexLevel
+    /** TV show drill-down: season chips (starting on first unwatched season, or [initialSeasonKey]) + 16:9 episode cards. */
+    data class Show(val key: String, val title: String, val initialSeasonKey: String? = null) : PlexLevel
 
     /** Typed or voice search across Movies, TV shows, Episodes and MTV. */
     data class Search(val query: String = "") : PlexLevel
@@ -56,6 +56,7 @@ data class PlexState(
     val seasons: Map<String, List<PlexEntry>> = emptyMap(),
     val pickedSeason: Map<String, Int> = emptyMap(),
     val episodes: Map<String, List<PlexEntry>> = emptyMap(),
+    val showErrors: Map<String, String> = emptyMap(),
     val searchQuery: String = "",
     val searchGroups: List<Pair<String, List<PlexEntry>>>? = null,
     val searchError: String? = null,
@@ -89,9 +90,10 @@ class PlexBrowser(
     private val scope: CoroutineScope,
     private val ha: HaApi,
     private val settings: StateFlow<Settings>,
-    private val sourceFor: (Settings) -> PlexSource = { s -> if (s.demo) DemoPlexSource else PlexApi { settings.value } },
+    private val sourceFor: ((Settings) -> PlexSource)? = null,
     private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val liveApi = PlexApi { settings.value }
     companion object {
         const val KEEP_MS = 120_000L
         const val PAGE_SIZE = 60
@@ -119,43 +121,52 @@ class PlexBrowser(
 
     private var closedAt = 0L
     private var hiddenAt = 0L
-    private var lastSourceHost: String? = null
+    private var lastSourceKey: String? = null
     private var playJob: Job? = null
     private var searchJob: Job? = null
     private var letterJob: Job? = null
     private val turnTimes = ArrayDeque<Long>()
 
     val isOpen: Boolean get() = _state.value.open
-    fun source(): PlexSource = sourceFor(settings.value)
+    fun source(): PlexSource = sourceFor?.invoke(settings.value) ?: if (settings.value.demo) DemoPlexSource else liveApi
     fun recentlyOpen(): Boolean = isOpen || (closedAt > 0 && clock() - closedAt < KEEP_MS)
+
+    private fun sourceKey(): String {
+        val s = settings.value
+        return "${s.demo}|${s.plexUrl.trim()}|${s.plexToken.trim().hashCode()}"
+    }
 
     // ---- open / close / hide ---------------------------------------------------------------
 
     fun open(at: PlexLevel = PlexLevel.Shelves()) {
-        val src = source()
-        if (lastSourceHost != null && lastSourceHost != src.hostLabel) resetCache()
-        lastSourceHost = src.hostLabel
+        val sk = sourceKey()
+        if (lastSourceKey != null && lastSourceKey != sk) resetCache()
+        lastSourceKey = sk
         knobUsed = false
         val stack = if (at is PlexLevel.Shelves) listOf(at) else listOf(PlexLevel.Shelves(), at)
         _state.update { it.copy(open = true, stack = stack, focus = 0, letter = null, listening = false, playStatus = null) }
         scope.launch { loadIdentityAndSections() }
-        onLevel(at)
+        // Stale-while-revalidate when opening onto a shelf so On Deck stays fresh after watching.
+        if (at is PlexLevel.Shelves) loadShelf(at.shelf, force = true) else onLevel(at)
     }
 
     fun reopen() {
         if (clock() - closedAt >= KEEP_MS && clock() - hiddenAt >= KEEP_MS) { open(); return }
         _state.update { it.copy(open = true) }
-        onLevel(_state.value.level)
+        val lv = _state.value.level
+        if (lv is PlexLevel.Shelves) loadShelf(lv.shelf, force = true) else onLevel(lv)
     }
 
     fun close() {
         if (!isOpen) return
+        if (_state.value.listening) voiceStop()
         closedAt = clock()
         _state.update { it.copy(open = false, listening = false, letter = null) }
     }
 
     fun hide() {
         if (!isOpen) return
+        if (_state.value.listening) voiceStop()
         hiddenAt = clock()
         _state.update { it.copy(open = false, listening = false, letter = null) }
     }
@@ -199,6 +210,7 @@ class PlexBrowser(
 
     fun back() {
         val s = _state.value
+        if (s.listening) voiceStop()
         if (s.atRoot) { close(); onClosed(); return }
         _state.update { it.copy(stack = it.stack.dropLast(1), focus = 0, letter = null, listening = false) }
     }
@@ -223,19 +235,19 @@ class PlexBrowser(
         val lv = PlexLevel.Search(initialQuery)
         _state.update { it.copy(searchQuery = initialQuery) }
         if (_state.value.level is PlexLevel.Search) replace(lv) else go(lv)
-        if (initialQuery.trim().length >= 2) runSearch(initialQuery)
     }
 
     fun selectSeason(showKey: String, index: Int) {
         val season = _state.value.seasons[showKey]?.getOrNull(index) ?: return
         _state.update { it.copy(pickedSeason = it.pickedSeason + (showKey to index), focus = 0) }
-        loadEpisodes(season.key)
+        loadEpisodes(showKey, season.key)
     }
 
     fun openEntry(e: PlexEntry) {
         when {
             e.playable -> play(e)
             e.type == "show" -> go(PlexLevel.Show(e.key, e.title))
+            e.type == "season" -> go(PlexLevel.Show(e.parentKey ?: e.key, e.title, initialSeasonKey = e.key))
         }
     }
 
@@ -247,7 +259,7 @@ class PlexBrowser(
                 _state.update { it.copy(libraries = it.libraries - lv.pageKey) }
                 loadMoreLibrary(lv)
             }
-            is PlexLevel.Show -> loadShow(lv.key, force = true)
+            is PlexLevel.Show -> loadShow(lv.key, lv.initialSeasonKey, force = true)
             is PlexLevel.Search -> if (_state.value.searchQuery.trim().length >= 2) runSearch(_state.value.searchQuery)
             PlexLevel.Listening -> {}
         }
@@ -258,9 +270,9 @@ class PlexBrowser(
             is PlexLevel.Shelves -> loadShelf(level.shelf, force = false)
             is PlexLevel.Library -> {
                 val existing = _state.value.libraries[level.pageKey]
-                if (existing == null || existing.items.isEmpty()) loadMoreLibrary(level)
+                if (existing == null || existing.error != null) loadMoreLibrary(level)
             }
-            is PlexLevel.Show -> loadShow(level.key, force = false)
+            is PlexLevel.Show -> loadShow(level.key, level.initialSeasonKey, force = false)
             is PlexLevel.Search -> if (level.query.trim().length >= 2) runSearch(level.query)
             PlexLevel.Listening -> {}
         }
@@ -287,8 +299,13 @@ class PlexBrowser(
         scope.launch {
             val src = source()
             val secs = _state.value.sections
-            val page = src.shelf(shelf.path(secs), shelfStyle = shelf == PlexShelf.ON_DECK)
-            _state.update { it.copy(shelves = it.shelves + (shelf to page), loadingKey = if (it.loadingKey == key) null else it.loadingKey) }
+            // All four shelves use 2:3 show/movie poster style (matching Astrion's PlexCard).
+            val page = src.shelf(shelf.path(secs), shelfStyle = true)
+            _state.update { st ->
+                val keepPrev = page.error != null && st.shelves[shelf]?.items?.isNotEmpty() == true
+                val next = if (keepPrev) st.shelves[shelf]!! else page
+                st.copy(shelves = st.shelves + (shelf to next), loadingKey = if (st.loadingKey == key) null else st.loadingKey)
+            }
         }
     }
 
@@ -296,7 +313,7 @@ class PlexBrowser(
     fun loadMoreLibrary(lv: PlexLevel.Library) {
         val pk = lv.pageKey
         val cur = _state.value.libraries[pk]
-        if (cur != null && cur.error == null && cur.items.size >= cur.total && cur.total > 0) return
+        if (cur != null && cur.error == null && cur.items.size >= cur.total) return
         if (_state.value.loadingKey == pk) return
         val start = if (cur?.error != null) 0 else cur?.items?.size ?: 0
         _state.update { it.copy(loadingKey = pk) }
@@ -311,38 +328,62 @@ class PlexBrowser(
         }
     }
 
-    private fun loadShow(showKey: String, force: Boolean) {
+    private fun loadShow(showKey: String, initialSeasonKey: String?, force: Boolean) {
         if (!force && _state.value.seasons[showKey] != null) {
-            val idx = _state.value.pickedSeason[showKey] ?: 0
-            _state.value.seasons[showKey]?.getOrNull(idx)?.let { loadEpisodes(it.key) }
+            val list = _state.value.seasons[showKey].orEmpty()
+            val idx = initialSeasonKey?.let { sk -> list.indexOfFirst { it.key == sk }.takeIf { it >= 0 } }
+                ?: _state.value.pickedSeason[showKey] ?: 0
+            _state.update { it.copy(pickedSeason = it.pickedSeason + (showKey to idx)) }
+            list.getOrNull(idx)?.let { loadEpisodes(showKey, it.key) }
             return
         }
         val key = "show:$showKey"
-        _state.update { it.copy(loadingKey = key) }
+        _state.update { it.copy(loadingKey = key, showErrors = it.showErrors - showKey) }
         scope.launch {
-            val seasons = source().children(showKey).orEmpty()
-            // Start on the first season with something unwatched (exact Astrion behaviour).
-            val picked = seasons.indexOfFirst { !it.watched }.takeIf { it >= 0 } ?: 0
+            val seasons = source().children(showKey)
+            if (seasons == null) {
+                _state.update {
+                    it.copy(
+                        showErrors = it.showErrors + (showKey to "Can't load seasons from Plex"),
+                        loadingKey = if (it.loadingKey == key) null else it.loadingKey,
+                    )
+                }
+                return@launch
+            }
+            // Start on the requested season, else the first season with something unwatched.
+            val picked = initialSeasonKey?.let { sk -> seasons.indexOfFirst { it.key == sk }.takeIf { it >= 0 } }
+                ?: seasons.indexOfFirst { !it.watched }.takeIf { it >= 0 } ?: 0
             _state.update {
                 it.copy(
                     seasons = it.seasons + (showKey to seasons),
                     pickedSeason = it.pickedSeason + (showKey to picked),
+                    showErrors = it.showErrors - showKey,
                     loadingKey = if (it.loadingKey == key) null else it.loadingKey,
                 )
             }
-            seasons.getOrNull(picked)?.let { loadEpisodes(it.key) }
+            seasons.getOrNull(picked)?.let { loadEpisodes(showKey, it.key) }
         }
     }
 
-    private fun loadEpisodes(seasonKey: String) {
+    private fun loadEpisodes(showKey: String, seasonKey: String) {
         if (_state.value.episodes[seasonKey] != null) return
         val key = "season:$seasonKey"
-        _state.update { it.copy(loadingKey = key) }
+        _state.update { it.copy(loadingKey = key, showErrors = it.showErrors - showKey) }
         scope.launch {
-            val eps = source().children(seasonKey).orEmpty()
+            val eps = source().children(seasonKey)
+            if (eps == null) {
+                _state.update {
+                    it.copy(
+                        showErrors = it.showErrors + (showKey to "Can't load episodes from Plex"),
+                        loadingKey = if (it.loadingKey == key) null else it.loadingKey,
+                    )
+                }
+                return@launch
+            }
             _state.update {
                 it.copy(
                     episodes = it.episodes + (seasonKey to eps),
+                    showErrors = it.showErrors - showKey,
                     loadingKey = if (it.loadingKey == key) null else it.loadingKey,
                 )
             }
@@ -395,8 +436,15 @@ class PlexBrowser(
             return
         }
         val lv = PlexLevel.Search(text)
-        if (onListening) replace(lv) else go(lv)
-        runSearch(text)
+        _state.update { it.copy(searchQuery = text) }
+        when {
+            onListening && _state.value.stack.dropLast(1).lastOrNull() is PlexLevel.Search -> {
+                _state.update { it.copy(stack = it.stack.dropLast(2) + lv, focus = 0, letter = null, listening = false) }
+                onLevel(lv)
+            }
+            onListening || _state.value.level is PlexLevel.Search -> replace(lv)
+            else -> go(lv)
+        }
     }
 
     // ---- playback (exact Astrion cold-TV wake + CEC + Plex deep link) ----------------------
