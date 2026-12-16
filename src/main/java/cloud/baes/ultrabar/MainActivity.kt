@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         graph.visible.value = true
+        graph.resubscribePlugin?.invoke()
         graph.controller.touch()
     }
 

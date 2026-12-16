@@ -12,6 +12,16 @@ package cloud.baes.ultrabar.input
  * README's 1 = down is used. Verify on the bar on Friday (logcat tag UltraBarPlugin).
  */
 class SdkEventParser {
+    companion object {
+        /**
+         * LineOS occasionally tags events with `appState = "background"` even while MainActivity is
+         * resumed (for example after a `showNewModule` popup or boot auto-launch). Trust our own
+         * activity visibility when resumed so foreground UI (like VolumePopup) always shows.
+         */
+        fun effectiveAppState(sdkAppState: String?, visible: Boolean): String? =
+            if (visible) "foreground" else sdkAppState
+    }
+
     @Volatile var downAction: Int = 1
         private set
     @Volatile var downActionLearned = false

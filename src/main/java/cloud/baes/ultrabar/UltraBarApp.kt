@@ -93,6 +93,8 @@ class AppGraph(val context: Context) {
     val visible = MutableStateFlow(false)
     /** Plugin SDK status, for the settings screen. */
     val pluginStatus = MutableStateFlow("not started")
+    /** Re-sends LineOS module subscriptions (e.g. after KnobKey hot-replug or resume). */
+    @Volatile var resubscribePlugin: (() -> Unit)? = null
 
     val wifiKeeper = WifiKeeper()
 
@@ -102,6 +104,8 @@ class AppGraph(val context: Context) {
         scope.launch { delay(60_000); while (true) { AdbKeeper.ensure(context); delay(10 * 60_000L) } }
         // Wi-Fi reconnect watchdog: nudges Android's STA client if it gets stuck after an AP drop.
         scope.launch { delay(60_000); while (true) { wifiKeeper.check(context); delay(60_000L) } }
+        // Keep LineOS module subscriptions fresh in case a CAN module (e.g. KnobKey) hot-reboots.
+        scope.launch { delay(5 * 60_000L); while (true) { resubscribePlugin?.invoke(); delay(5 * 60_000L) } }
         // The Sets tile shows the newest covers and the Fresh badge before the browser ever opens.
         scope.launch { delay(5_000); while (true) { browser.refresh(); delay(30 * 60_000L) } }
         settings.importIfPresent()

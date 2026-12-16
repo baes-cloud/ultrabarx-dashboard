@@ -48,7 +48,14 @@ class PluginService : Service() {
     }
 
     private var client: PluginClient? = null
+    @Volatile private var registered = false
     private val parser = SdkEventParser()
+
+    fun resubscribe() {
+        val c = client ?: return
+        if (!registered) return
+        runCatching { c.subscribeModuleEvents(ModuleType.DOT_KEY, ModuleType.KNOB_KEY, ModuleType.SENSE_CUBE) }
+    }
 
     private inner class Source(private val sink: ModuleEventSink) : ModuleEventSource {
         override val name = "LineOS SDK"
@@ -64,6 +71,7 @@ class PluginService : Service() {
         startInForeground()
         val g = graph
         val src = Source(g.bus).also { source = it; g.bus.register(it) }
+        g.resubscribePlugin = { resubscribe() }
         startPluginClient(src)
         // LineOS starts us at boot: bring the bar's screen up over LineOS home, once.
         if (g.settings.settings.value.launchOnBoot && SystemClock.elapsedRealtime() < BOOT_WINDOW_MS && !g.visible.value) {
@@ -123,6 +131,7 @@ class PluginService : Service() {
         c.setActionsConfig(ActionsPayload(listOf(show, wake, off)))
         c.setPluginListener(object : PluginListener {
             override fun onRegisterSuccess(payload: RegisterResultPayload) {
+                registered = true
                 setStatus("registered with LineOS")
                 // Key edges in flight during a reconnect are lost: start every key afresh.
                 graph.scope.launch { graph.controller.resetKeys() }
@@ -131,6 +140,7 @@ class PluginService : Service() {
             }
 
             override fun onRegisterFailed(t: Throwable) {
+                registered = false
                 setStatus("register failed: ${t.message}")
             }
 
@@ -145,21 +155,28 @@ class PluginService : Service() {
             }
 
             override fun onModuleEvent(payload: ModuleEventPayload, responder: ModuleEventResponder) {
+                val g = graph
+                val visible = g.visible.value
+                val effectiveAppState = SdkEventParser.effectiveAppState(payload.appState, visible)
                 val ev = try {
-                    parser.parse(payload.module?.wireName(), payload.action, payload.event, payload.appState)
+                    parser.parse(payload.module?.wireName(), payload.action, payload.event, effectiveAppState)
                 } catch (e: Exception) {
                     null
                 }
-                val g = graph
-                // One line per DotKey edge, to check keyCode = position on the bar (logcat -s UltraBarPlugin).
-                if (ev is ModuleEvent.Key && ev.module == Module.DOT_KEY) {
-                    Log.i(TAG, "DotKey keyCode ${ev.key} (${DotKeys.name(ev.key)}) ${if (ev.down) "down" else "up"} repeat ${ev.repeat}")
+                // Log DotKey + KnobKey edges (logcat -s UltraBarPlugin) for live hardware diagnostics.
+                when {
+                    ev is ModuleEvent.Key && ev.module == Module.DOT_KEY ->
+                        Log.i(TAG, "DotKey keyCode ${ev.key} (${DotKeys.name(ev.key)}) ${if (ev.down) "down" else "up"} repeat ${ev.repeat}")
+                    ev is ModuleEvent.Rotate ->
+                        Log.i(TAG, "KnobKey rotate ${ev.delta} sdkState=${payload.appState} visible=$visible")
+                    ev is ModuleEvent.Key && ev.module == Module.KNOB_KEY ->
+                        Log.i(TAG, "KnobKey button ${if (ev.down) "down" else "up"} repeat ${ev.repeat} sdkState=${payload.appState} visible=$visible")
                 }
                 val take = when {
                     ev == null -> false
                     ev is ModuleEvent.Sense -> false // let others see it too
-                    payload.appState == ModuleEventPayload.APP_STATE_FOREGROUND -> true
-                    payload.appState == ModuleEventPayload.APP_STATE_BACKGROUND -> g.settings.settings.value.keysInBackground
+                    effectiveAppState == ModuleEventPayload.APP_STATE_FOREGROUND -> true
+                    effectiveAppState == ModuleEventPayload.APP_STATE_BACKGROUND -> g.settings.settings.value.keysInBackground
                     else -> false
                 }
                 // Answer first (1 s timeout), then act.
@@ -175,6 +192,8 @@ class PluginService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        registered = false
+        graph.resubscribePlugin = null
         client?.stop()
         client = null
         source?.let { graph.bus.unregister(it) }

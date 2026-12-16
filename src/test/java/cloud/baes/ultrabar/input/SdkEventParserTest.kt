@@ -36,4 +36,13 @@ class SdkEventParserTest {
         // Presence wrapped in an object also counts.
         assertEquals(false, (p.parse("SENSE_CUBE", "presence", mapOf("value" to false), "background") as ModuleEvent.Sense).present)
     }
+
+    @Test fun visibleActivityOverridesStaleBackgroundAppState() {
+        val p = SdkEventParser()
+        assertEquals("foreground", SdkEventParser.effectiveAppState("background", visible = true))
+        assertEquals("foreground", SdkEventParser.effectiveAppState(null, visible = true))
+        assertEquals("background", SdkEventParser.effectiveAppState("background", visible = false))
+        val rot = p.parse("KNOB_KEY", "rotate", mapOf("value" to 1), SdkEventParser.effectiveAppState("background", visible = true))
+        assertEquals(ModuleEvent.Rotate(1, background = false), rot)
+    }
 }

@@ -2,6 +2,12 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.3
+
+### KnobKey reliability & VolumePopup fix
+- **VolumePopup always shows on knob turn while BÆO Bar is visible:** LineOS occasionally tags `ModuleEventPayload.appState` as `"background"` even when `MainActivity` is resumed (for example after a `showNewModule` popup or boot auto-launch), which previously routed knob turns to background `volumeStep()` without opening `VolumePopup`. `PluginService` now trusts `MainActivity`'s resumed visibility (`SdkEventParser.effectiveAppState`) so foreground knob UI always triggers.
+- **Automatic LineOS module re-subscription:** `PluginService` re-sends `subscribeModuleEvents(DOT_KEY, KNOB_KEY, SENSE_CUBE)` on `MainActivity.onResume()` and every 5 minutes so hot-replugging or resetting KnobKey never leaves the subscription dropped, and logs KnobKey events with `sdkState` and `visible` for live hardware diagnostics.
+
 ## v1.1.2
 
 ### Reliability, launcher icon & reconnect fixes
