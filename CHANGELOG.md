@@ -2,6 +2,14 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.2
+
+### Reliability, launcher icon & reconnect fixes
+- **Unmistakable `• BÆO` launcher icon (192 dp):** Replaces the small 48 dp mint circle with a high-resolution 192 dp deep harbour rounded badge, sea-glass rim, and crisp geometric `• BÆO` wordmark; bumps `versionCode` to `2` (`1.1.2`) so LineOS caches the sharp new launcher icon cleanly.
+- **Wi-Fi auto-reconnect watchdog (`WifiKeeper`):** Checks Wi-Fi transport every 60 s whenever Wi-Fi is enabled by the user, nudging `WifiManager.reconnect()` if Android's STA client gets stuck after an access-point reboot or firmware update, and escalating every 3rd consecutive disconnected minute to `reassociate()` + `startScan()`.
+- **Instant MQTT wake on network return:** Adds `onNetworkAvailable()` to `BarStatusReporter` and `MqttPublisher` (using a conflated wake channel) alongside Home Assistant reconnect so MQTT wakes immediately and resets backoff the moment Wi-Fi returns.
+- **Tap-to-open foreground notification:** Adds a `PendingIntent` to `PluginService`'s persistent `"BÆO Bar"` notification (`"Listening to the knob and keys · tap to open"`) so swiping down the status bar gives an instant one-tap shortcut back into the dashboard.
+
 ## v1.1.1
 
 ### Bug fixes & live-hardware polish

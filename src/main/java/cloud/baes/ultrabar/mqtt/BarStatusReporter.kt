@@ -23,6 +23,7 @@ interface MqttSink {
     val status: StateFlow<String>
     fun start()
     fun publish(m: MqttMsg)
+    fun onNetworkAvailable() {}
     fun stop()
 }
 
@@ -147,6 +148,8 @@ class BarStatusReporter(
     }
 
     private fun send(m: MqttMsg) { sink?.publish(m) }
+
+    fun onNetworkAvailable() { sink?.onNetworkAvailable() }
 
     fun stop() { sink?.stop(); sink = null; sinkKey = null }
 }

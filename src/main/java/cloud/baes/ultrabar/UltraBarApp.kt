@@ -94,10 +94,14 @@ class AppGraph(val context: Context) {
     /** Plugin SDK status, for the settings screen. */
     val pluginStatus = MutableStateFlow("not started")
 
+    val wifiKeeper = WifiKeeper()
+
     fun start() {
         // Wi-Fi adb back on after a reboot (needs the WRITE_SECURE_SETTINGS grant), then every 10 min.
         AdbKeeper.ensure(context)
         scope.launch { delay(60_000); while (true) { AdbKeeper.ensure(context); delay(10 * 60_000L) } }
+        // Wi-Fi reconnect watchdog: nudges Android's STA client if it gets stuck after an AP drop.
+        scope.launch { delay(60_000); while (true) { wifiKeeper.check(context); delay(60_000L) } }
         // The Sets tile shows the newest covers and the Fresh badge before the browser ever opens.
         scope.launch { delay(5_000); while (true) { browser.refresh(); delay(30 * 60_000L) } }
         settings.importIfPresent()
@@ -123,7 +127,12 @@ class AppGraph(val context: Context) {
         }
         val cm = context.getSystemService(ConnectivityManager::class.java)
         cm?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { scope.launch { ha.onNetworkAvailable() } }
+            override fun onAvailable(network: Network) {
+                scope.launch {
+                    ha.onNetworkAvailable()
+                    mqtt.onNetworkAvailable()
+                }
+            }
         })
     }
 

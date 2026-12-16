@@ -8,7 +8,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +49,7 @@ class MqttPublisher(
 
     private val retained = ConcurrentHashMap<String, MqttMsg>()
     private val outbox = Channel<MqttMsg>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val reconnectNow = Channel<Unit>(capacity = Channel.CONFLATED)
     @Volatile private var socket: Socket? = null
     @Volatile private var connected = false
     @Volatile private var hadSession = false
@@ -58,6 +58,10 @@ class MqttPublisher(
     override fun start() {
         if (loop != null) return
         loop = scope.launch { runLoop() }
+    }
+
+    override fun onNetworkAvailable() {
+        if (!connected) reconnectNow.trySend(Unit)
     }
 
     override fun publish(m: MqttMsg) {
@@ -102,7 +106,8 @@ class MqttPublisher(
             }
             if (err != null && err !is AuthRefused) Log.w(TAG, "mqtt: ${err.javaClass.simpleName} ${err.message}")
             if (hadSession) { hadSession = false; backoff = BACKOFF_MIN_MS }
-            delay(wait)
+            val woken = withTimeoutOrNull(wait) { reconnectNow.receive(); true } == true
+            if (woken) backoff = BACKOFF_MIN_MS
         }
     }
 

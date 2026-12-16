@@ -3,11 +3,13 @@ package cloud.baes.ultrabar.plugin
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import cloud.baes.ultrabar.MainActivity
 import cloud.baes.ultrabar.R
 import cloud.baes.ultrabar.graph
 import cloud.baes.ultrabar.input.ModuleEventSink
@@ -72,10 +74,17 @@ class PluginService : Service() {
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm?.createNotificationChannel(NotificationChannel(CHANNEL, "UltraBar plugin", NotificationManager.IMPORTANCE_MIN))
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val n = Notification.Builder(this, CHANNEL)
             .setContentTitle("BÆO Bar")
-            .setContentText("Listening to the knob and keys")
+            .setContentText("Listening to the knob and keys · tap to open")
             .setSmallIcon(R.drawable.ic_stat_bar)
+            .setContentIntent(open)
             .build()
         startForeground(1001, n)
     }

@@ -261,7 +261,7 @@ src/main/java/cloud/baes/ultrabar/
 <details>
 <summary><b>Testing & screenshot verification</b></summary>
 
-- **325 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
+- **327 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
   - `BackdropTest` and `ArtBlurTest` mathematically enforce >= 4.5:1 text contrast over the brightest pixel of every backdrop tint, >= 7.0:1 AAA on crimson/mist alert cards and the Apps BÆO halo dot, and warm-hue clamping so orange posters never blur caramel-brown.
   - `SettingsSecurityTest` verifies LAN-only HTTP policy for HA and Plex, host-change token/password wiping, and salted PIN hashing/lockout.
   - `PlexBrowserTest` verifies Astrion-compatible URL/deep-link generation, `/library/sections` / On Deck / `/hubs/search` parsing, show season auto-selection, cold-TV wake + CEC + Plex deep link, and `play_media` fallback.
