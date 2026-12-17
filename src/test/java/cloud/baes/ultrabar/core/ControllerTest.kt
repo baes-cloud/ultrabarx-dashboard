@@ -65,7 +65,7 @@ class ControllerTest {
     @Test fun knobOnMediaSendsGroupVolumeThroughRotaryVolume() = runTest {
         val (c, ha) = setup()
         repeat(3) { c.onModuleEvent(ModuleEvent.Rotate(+1)) }
-        advanceTimeBy(200)
+        advanceTimeBy(250)
         val v = ha.last("script", "rotary_volume")
         assertNotNull(v)
         assertEquals(0.38, v!!.data["level"] as Double, 1e-9) // 0.32 + 3 x 0.02

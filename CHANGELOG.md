@@ -2,6 +2,12 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.7
+
+### Streaming volume control & draggable zone arcs
+- **230 ms streaming volume throttle:** Turning the physical knob (group or single room) or dragging a volume arc now sends the latest desired volume level every `230 ms` while adjusting (with exact incremental `delta` for grouped zones), eliminating the sudden jump at the end of a turn while still sending the exact final level when you stop.
+- **Left-right draggable volume arcs:** Every room's 270° volume arc in `VolumePopup` is now horizontally draggable left/right to adjust that zone's volume directly, regardless of whether the zone is grouped or ungrouped, and touching or dragging an ungrouped zone never joins it to the group.
+
 ## v1.1.6
 
 ### Header layout polish & persistent Wi-Fi stability

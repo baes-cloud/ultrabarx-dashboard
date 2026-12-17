@@ -3,6 +3,8 @@ package cloud.baes.ultrabar.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,7 @@ import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.E
 import cloud.baes.ultrabar.core.UiState
 import cloud.baes.ultrabar.ha.EntityMap
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -128,9 +133,11 @@ private val RING = 6.dp
 private const val STROKE = 0.085f
 
 /**
- * The popup a knob turn brings up over the page: one dial per room, in the same four columns
- * as the room chips on Media. Not joined = muted arc, tap to join. Joined = tap to make the knob
- * move that room alone (outlined); tap it again, or the volume line on now playing, for the whole group.
+ * The popup a knob turn brings up over the page: one 270 degree volume arc per room, in the same
+ * four columns as the room chips on Media. Dragging left or right on any arc adjusts that zone's
+ * volume directly (whether grouped or not, streamed every 230 ms) without grouping/joining it.
+ * Tapping a room selects it for the knob alone; tapping again or the Club volume pill returns to
+ * the whole group.
  */
 @Composable
 fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = Modifier) {
@@ -144,19 +151,44 @@ fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = M
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt("VOLUME", T.label(12.sp, FontWeight.ExtraBold).copy(letterSpacing = 0.14.em), p.accent)
-            Txt(if (room == null) "Knob: whole group · tap a room to turn it alone"
-                else "Knob: ${room.name} only · tap it again for the whole group",
+            Txt(if (room == null) "Knob: whole group · drag any dial left/right or tap for knob"
+                else "Knob: ${room.name} only · drag any dial or tap again for group",
                 T.body(13.sp), p.mute, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             E.ROOMS.forEachIndexed { i, r ->
                 val joined = c.roomJoined(i, e)
                 val sel = ui.volumeRoom == i
+                val pct = c.roomVolume(i, e)?.let { (it * 100).roundToInt() }
+                val latestPct = rememberUpdatedState(pct)
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(Round10).tap { c.volumeRoomTap(i) },
+                    Modifier.weight(1f).fillMaxHeight().clip(Round10)
+                        .pointerInput(i) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val startX = down.position.x
+                                val startPct = latestPct.value ?: 0
+                                val slop = 6.dp.toPx()
+                                val dragSpan = (size.width * 0.85f).coerceAtLeast(1f)
+                                var dragged = false
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!ch.pressed) break
+                                    val dx = ch.position.x - startX
+                                    if (!dragged && abs(dx) >= slop) dragged = true
+                                    if (dragged) {
+                                        ch.consume()
+                                        val next = (startPct + (dx / dragSpan) * 100f).roundToInt().coerceIn(0, 100)
+                                        c.setRoomVolume(i, next / 100.0)
+                                    }
+                                }
+                                if (!dragged) c.volumeRoomTap(i)
+                            }
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    VolumeDial(c.roomVolume(i, e)?.let { (it * 100).roundToInt() }, Modifier.weight(1f).padding(top = 2.dp),
+                    VolumeDial(pct, Modifier.weight(1f).padding(top = 2.dp),
                         selected = sel, dimmed = !joined)
                     Txt(r.name, T.label(15.sp), if (joined) p.ink else p.mute)
                     if (sel) {
@@ -164,7 +196,7 @@ fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = M
                             Txt("knob: this room", T.label(11.sp), p.onAccent)
                         }
                     } else {
-                        Txt(if (!joined) "tap to join" else "tap to turn alone", T.body(12.sp), p.mute)
+                        Txt(if (!joined) "not grouped · drag" else "drag · tap for knob", T.body(12.sp), p.mute)
                     }
                 }
             }

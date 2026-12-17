@@ -41,7 +41,7 @@ class VolumeDialsTest {
         assertTrue(st.volumeShown)
         assertNull(st.volumeRoom)
         assertNull("the old Volume NN toast is gone here", st.toast)
-        advanceTimeBy(200)
+        advanceTimeBy(250)
         val v = r.ha.all("script", E.VOLUME_SCRIPT).single()
         assertEquals(0.34, v.data["level"] as Double, 1e-9)
         assertEquals(34, r.c.clubVolumePct())
@@ -50,68 +50,90 @@ class VolumeDialsTest {
     @Test fun groupStepMovesJoinedRoomsInTheDemoHouse() = runTest {
         val r = setup()
         repeat(2) { r.c.turn(+1) }
-        advanceTimeBy(200)
+        advanceTimeBy(250)
         assertEquals(0.30, r.c.roomVolume(LIVING)!!, 1e-9) // 0.26 + 0.04, balance kept
         assertEquals(0.18, r.c.roomVolume(BEDROOM)!!, 1e-9) // not joined: untouched
     }
 
     @Test fun tapJoinedRoomSelectsItAndTheKnobMovesOnlyThatRoom() = runTest {
         val r = setup()
-        r.c.turn(+1); advanceTimeBy(200)
+        r.c.turn(+1); advanceTimeBy(250)
         r.c.volumeRoomTap(LIVING)
         assertEquals(LIVING, r.c.state.value.volumeRoom)
         assertEquals(0.28, r.c.roomVolume(LIVING)!!, 1e-9) // the group turn moved it 0.26 -> 0.28
         repeat(3) { r.c.turn(+1) }
         assertEquals(0.34, r.c.roomVolume(LIVING)!!, 1e-9) // shown at once, before HA answers
-        advanceTimeBy(200)
+        advanceTimeBy(250)
         val set = r.ha.all("media_player", "volume_set").single()
         assertEquals("media_player.unnamed_room_5", set.entityId)
         assertEquals(0.34, set.data["volume_level"] as Double, 1e-9)
         assertEquals(1, r.ha.all("script", E.VOLUME_SCRIPT).size) // only the first, group turn
     }
 
-    @Test fun fastRoomTurnIsOneCallNotTen() = runTest {
+    @Test fun continuousRoomTurnStreamsEvery230MsAndLandsOnFinalLevel() = runTest {
         val r = setup()
-        r.c.turn(+1); r.c.volumeRoomTap(LIVING)
-        repeat(10) { r.c.turn(-1); advanceTimeBy(40) }
-        advanceTimeBy(200)
+        r.c.turn(+1); advanceTimeBy(250) // Club 0.34, Living 0.28
+        r.c.volumeRoomTap(LIVING)
+        // 10 clicks spaced 50 ms apart (450 ms total): must send mid-turn at 230 ms AND land on 0.08!
+        repeat(10) { r.c.turn(-1); advanceTimeBy(50) }
+        val midCalls = r.ha.all("media_player", "volume_set").size
+        assertTrue("expected streaming updates during turn, got $midCalls", midCalls >= 2)
+        advanceTimeBy(300)
         val sets = r.ha.all("media_player", "volume_set")
-        assertEquals(1, sets.size)
-        assertEquals(0.06, sets.single().data["volume_level"] as Double, 1e-9)
+        assertEquals(0.08, sets.last().data["volume_level"] as Double, 1e-9)
+    }
+
+    @Test fun continuousGroupTurnStreamsEvery230MsWithIncrementalDeltas() = runTest {
+        val r = setup()
+        // 10 clicks spaced 50 ms apart (0.32 -> 0.52): must stream during turning, not wait for stop.
+        repeat(10) { r.c.turn(+1); advanceTimeBy(50) }
+        val midCalls = r.ha.all("script", E.VOLUME_SCRIPT)
+        assertTrue("expected streaming group updates during turn, got ${midCalls.size}", midCalls.size >= 2)
+        advanceTimeBy(300)
+        val all = r.ha.all("script", E.VOLUME_SCRIPT)
+        assertEquals(0.52, all.last().data["level"] as Double, 1e-9)
+        val totalDelta = all.sumOf { it.data["delta"] as Double }
+        assertEquals(0.20, totalDelta, 1e-9)
     }
 
     @Test fun roomVolumeClampsAt0And100() = runTest {
         val r = setup()
-        r.c.turn(+1); r.c.volumeRoomTap(LIVING)
+        r.c.turn(+1); advanceTimeBy(250); r.c.volumeRoomTap(LIVING)
         repeat(30) { r.c.turn(-1) }
-        advanceTimeBy(200)
+        advanceTimeBy(250)
         assertEquals(0.0, r.ha.all("media_player", "volume_set").last().data["volume_level"] as Double, 1e-9)
     }
 
-    @Test fun tapUnjoinedRoomJoinsItAndKeepsTheGroupSelected() = runTest {
+    @Test fun touchOrDragUnjoinedRoomAdjustsVolumeWithoutGroupingIt() = runTest {
         val r = setup()
-        r.c.turn(+1)
+        r.c.turn(+1); advanceTimeBy(250)
+        // Tapping unjoined Bedroom selects it for the knob and NEVER joins it.
         r.c.volumeRoomTap(BEDROOM)
-        val join = r.ha.all("switch", "turn_on").single()
-        assertEquals("switch.ultrabar_sonos_bedroom", join.entityId)
-        assertNull(r.c.state.value.volumeRoom)
-        assertTrue(r.c.roomJoined(BEDROOM))
-        assertNull("no join toast over the popup", r.c.state.value.toast)
-        // Joined now: the next tap selects it.
-        r.c.volumeRoomTap(BEDROOM)
+        assertTrue(r.ha.all("switch", "turn_on").isEmpty())
+        assertFalse(r.c.roomJoined(BEDROOM))
         assertEquals(BEDROOM, r.c.state.value.volumeRoom)
+        // Dragging unjoined Bedroom directly sets its volume via 230 ms stream and NEVER joins it.
+        r.c.setRoomVolume(BEDROOM, 0.45)
+        advanceTimeBy(100)
+        r.c.setRoomVolume(BEDROOM, 0.55)
+        advanceTimeBy(150) // 250 ms since first drag: sends 0.55
+        assertTrue(r.ha.all("switch", "turn_on").isEmpty())
+        assertFalse(r.c.roomJoined(BEDROOM))
+        val set = r.ha.all("media_player", "volume_set").single()
+        assertEquals(E.ROOMS[BEDROOM].player, set.entityId)
+        assertEquals(0.55, set.data["volume_level"] as Double, 1e-9)
     }
 
     @Test fun tapSelectedRoomAgainOrTheClubDialGoesBackToTheGroup() = runTest {
         val r = setup()
-        r.c.turn(+1); advanceTimeBy(200)
+        r.c.turn(+1); advanceTimeBy(250)
         r.c.volumeRoomTap(LIVING); r.c.volumeRoomTap(LIVING)
         assertNull(r.c.state.value.volumeRoom)
         r.c.volumeRoomTap(LIVING)
         r.c.volumeGroupTap()
         assertNull(r.c.state.value.volumeRoom)
         assertTrue(r.c.state.value.volumeShown)
-        r.c.turn(+1); advanceTimeBy(200)
+        r.c.turn(+1); advanceTimeBy(250)
         assertEquals(2, r.ha.all("script", E.VOLUME_SCRIPT).size)
         assertTrue(r.ha.all("media_player", "volume_set").isEmpty())
     }
@@ -129,7 +151,7 @@ class VolumeDialsTest {
         assertNull(r.c.state.value.volumeRoom)
         // Next turn opens it again on the group.
         val before = r.ha.all("script", E.VOLUME_SCRIPT).size
-        r.c.turn(+1); advanceTimeBy(200)
+        r.c.turn(+1); advanceTimeBy(250)
         assertNull(r.c.state.value.volumeRoom)
         assertEquals(before + 1, r.ha.all("script", E.VOLUME_SCRIPT).size)
     }

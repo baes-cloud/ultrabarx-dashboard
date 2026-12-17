@@ -112,6 +112,8 @@ class Controller(
     companion object {
         const val TOAST_MS = 1_600L
         const val VOLUME_STEP = 0.02
+        /** Streaming throttle interval while turning the knob or dragging a volume arc. */
+        const val VOLUME_SEND_MS = 230L
         /** The volume popup hides this long after the last knob turn or tap, then goes back to the group. */
         const val VOLUME_POPUP_MS = 4_000L
         const val TICK_MS = 1_000L
@@ -555,13 +557,13 @@ class Controller(
         if (showToast) toast(if (joined) "${r.name} left" else "${r.name} joined")
     }
 
-    // Volume dials (B5) -------------------------------------------------------------------
+    // Volume dials (B5 / v1.1.7) ----------------------------------------------------------
     //
     // A knob turn on Media (or TV, knob = Sonos) shows the popup: one dial per room. The knob
-    // moves the whole group (script.rotary_volume, as before) unless a joined room is selected,
-    // then only that room (media_player.volume_set). Tapping a room: not joined = join it;
-    // joined = select it; selected = back to the group. Tapping the Club dial on now playing
-    // always selects the group. 4 s after the last turn or tap it hides and resets to the group.
+    // moves the whole group (script.rotary_volume) unless a room is selected, then only that
+    // room (media_player.volume_set). Dragging any room's arc left/right adjusts that room's
+    // volume directly regardless of whether it is grouped, and never joins/groups on touch.
+    // While adjusting (knob or drag), the current desired level is streamed every 230 ms.
 
     /** Club speaker volume 0..100 for the now-playing dial (the value being dialled in first). */
     fun clubVolumePct(): Int? = (_state.value.volume ?: ents[E.PLAYER]?.attrDouble("volume_level"))?.let { (it * 100).roundToInt() }
@@ -589,12 +591,11 @@ class Controller(
         if (room != null) roomVolumeStep(room, n) else volumeStep(n, showToast = false)
     }
 
-    /** A tap on a room's dial in the popup. */
+    /** A tap on a room's dial in the popup: selects/deselects it for the knob without grouping it. */
     fun volumeRoomTap(i: Int) {
         touch()
         if (i !in E.ROOMS.indices) return
         bumpVolumePopup()
-        if (!roomJoined(i)) { toggleRoom(i, showToast = false); return }
         _state.update { it.copy(volumeRoom = if (it.volumeRoom == i) null else i) }
     }
 
@@ -609,19 +610,49 @@ class Controller(
 
     private val roomJobs = HashMap<Int, Job>()
     private val roomClearJobs = HashMap<Int, Job>()
+    private val roomLastSent = HashMap<Int, Double>()
 
-    /** One room alone: accumulated like the group step, sent 150 ms after the turning pauses. */
+    /** Directly sets room [i]'s volume (0..1) from an arc drag, regardless of group state, streamed every 230 ms. */
+    fun setRoomVolume(i: Int, level: Double) {
+        val r = E.ROOMS.getOrNull(i) ?: return
+        touch()
+        bumpVolumePopup()
+        val v = (level * 100).roundToInt().coerceIn(0, 100) / 100.0
+        if (_state.value.roomVolumes[i] == null) {
+            roomLastSent[i] = ents[r.player]?.attrDouble("volume_level") ?: Double.NaN
+        }
+        _state.update { it.copy(roomVolumes = it.roomVolumes + (i to v)) }
+        scheduleRoomVolumeSend(i, r.player, r.name)
+    }
+
+    /** One room alone via knob: accumulated and streamed every 230 ms while turning. */
     fun roomVolumeStep(i: Int, n: Int) {
         val r = E.ROOMS.getOrNull(i) ?: return
         val base = roomVolume(i) ?: 0.0
+        if (_state.value.roomVolumes[i] == null) {
+            roomLastSent[i] = ents[r.player]?.attrDouble("volume_level") ?: Double.NaN
+        }
         val v = ((base + n * VOLUME_STEP) * 100).roundToInt().coerceIn(0, 100) / 100.0
         _state.update { it.copy(roomVolumes = it.roomVolumes + (i to v)) }
+        scheduleRoomVolumeSend(i, r.player, r.name)
+    }
+
+    private fun scheduleRoomVolumeSend(i: Int, player: String, name: String) {
         roomClearJobs[i]?.cancel()
-        roomJobs[i]?.cancel()
+        if (roomJobs[i]?.isActive == true) return
         roomJobs[i] = scope.launch {
-            delay(150)
-            call("media_player", "volume_set", r.player, "${r.name} volume", "volume_level" to v)
-            roomClearJobs[i] = scope.launch { delay(2_000); _state.update { it.copy(roomVolumes = it.roomVolumes - i) } }
+            while (true) {
+                delay(VOLUME_SEND_MS)
+                val target = _state.value.roomVolumes[i] ?: break
+                if (roomLastSent[i] == target) break
+                call("media_player", "volume_set", player, "$name volume", "volume_level" to target)
+                roomLastSent[i] = target
+            }
+            roomClearJobs[i] = scope.launch {
+                delay(2_000)
+                roomLastSent.remove(i)
+                _state.update { it.copy(roomVolumes = it.roomVolumes - i) }
+            }
         }
     }
 
@@ -637,13 +668,17 @@ class Controller(
         _state.update { it.copy(volume = v) }
         if (showToast) toast("Volume ${(v * 100).roundToInt()}")
         volClearJob?.cancel()
-        volJob?.cancel()
+        if (volJob?.isActive == true) return
         volJob = scope.launch {
-            delay(150)
-            val sent = volSent ?: haVol
-            call("script", E.VOLUME_SCRIPT, null, "Volume",
-                "entity" to E.PLAYER, "level" to v, "delta" to ((v - sent) * 100).roundToInt() / 100.0)
-            volSent = v
+            while (true) {
+                delay(VOLUME_SEND_MS)
+                val target = _state.value.volume ?: break
+                val sent = volSent ?: haVol
+                if (target == sent) break
+                call("script", E.VOLUME_SCRIPT, null, "Volume",
+                    "entity" to E.PLAYER, "level" to target, "delta" to ((target - sent) * 100).roundToInt() / 100.0)
+                volSent = target
+            }
             volClearJob = scope.launch { delay(2_000); _state.update { it.copy(volume = null) } }
         }
     }
