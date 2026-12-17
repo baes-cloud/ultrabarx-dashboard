@@ -174,7 +174,7 @@ fun BarScreen(
                 Screensaver(ents, ui, c, ha, now)
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    TabBar(ui.page, ents, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(44.dp))
+                    TabBar(ui.page, ents, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(52.dp))
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(2f).fillMaxHeight()) {
@@ -227,48 +227,50 @@ private fun tabIcon(pg: Page): androidx.compose.ui.graphics.vector.ImageVector =
 }
 
 /**
- * Option A BÆO unified header tab row, grid-locked 2:1 to the page/NowPlaying split:
- * - Left 2/3: open trackless tabs over a delicate 1 dp baseline hairline, with a sliding top-lit
- *   Sea-glass mint pill and live Lights/Climate micro-badges (Lights badge flips to dark disc with
- *   yellow numeral inside the active mint pill, echoing Inspiration 2 + BÆO HOMO).
- * - Right 1/3: phone-widget-style Sea-glass hairline bridge leading to the circular Mic button and
- *   borderless wide-tracked "• B Æ O  H U B" nameplate (blooming to a pill only when Apps is open).
+ * Unified BÆO header tab row, grid-locked 2:1 to the page / NowPlaying split:
+ * - Left 2/3: 4 spacious home tabs (Climate, Blinds, Lights, TV) over a delicate 1 dp baseline
+ *   hairline, with a sliding top-lit Sea-glass pill and live Lights/Climate micro-badges.
+ * - Right 1/3 (directly above Now Playing): the Media tab on the left, followed by a larger
+ *   44 dp circular Mic button, a crisp vertical `|` divider (replacing the green dot), and the
+ *   wide-tracked "B Æ O  H U B" nameplate.
  */
 @Composable
 private fun TabBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, mic: Boolean, vs: VoiceState, modifier: Modifier) {
     val p = LocalPalette.current
-    val tabs = Page.entries.filter { it != Page.APPS }
-    val idx = tabs.indexOf(page)
+    val leftTabs = listOf(Page.CLIMATE, Page.BLINDS, Page.LIGHTS, Page.TV)
+    val idx = leftTabs.indexOf(page)
     var last by remember { mutableIntStateOf(0) }
     if (idx >= 0) last = idx
     val pos by animateFloatAsState(last.toFloat(), tween(300, easing = FastOutSlowInEasing), label = "tab")
     val shown by animateFloatAsState(if (idx >= 0) 1f else 0f, tween(220), label = "tabShown")
+    val mediaActive by animateFloatAsState(if (page == Page.MEDIA) 1f else 0f, tween(220), label = "mediaTab")
     val litCount = remember(ents) { E.LAMPS.count { ents[it.light]?.isOn == true } }
     val hvacOn = ents[E.CLIMATE]?.state.let { it != null && it != "off" && it != "unavailable" }
     val hvacTemp = ents[E.CLIMATE]?.attrDouble("temperature")?.toInt()
+    val pillBrush = Brush.verticalGradient(0f to Color(0xFF9ACBC3), 1f to Color(0xFF80B2AA))
 
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Left 2/3: 5 tabs aligned 1:1 over the page content
+        // Left 2/3: 4 home tabs spaced out cleanly over the page content
         BoxWithConstraints(Modifier.weight(2f).fillMaxHeight()) {
-            val slot = maxWidth / tabs.size
-            // Delicate 1 dp baseline hairline (grounds the header without walling off the page)
+            val slot = maxWidth / leftTabs.size
+            // Delicate 1 dp baseline hairline
             Box(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp)
                     .background(Color.White.copy(alpha = 0.11f)),
             )
-            // Sliding top-lit Sea-glass mint pill (no outer track box)
+            // Sliding top-lit Sea-glass mint pill
             Box(
                 Modifier.align(Alignment.CenterStart)
-                    .padding(bottom = 2.dp)
-                    .offset { IntOffset((slot * pos + 4.dp).roundToPx(), 0) }
-                    .width(slot - 8.dp).height(36.dp)
+                    .padding(bottom = 3.dp)
+                    .offset { IntOffset((slot * pos + 10.dp).roundToPx(), 0) }
+                    .width(slot - 20.dp).height(42.dp)
                     .graphicsLayer { alpha = shown }
                     .clip(Pill)
-                    .background(Brush.verticalGradient(0f to Color(0xFF9ACBC3), 1f to Color(0xFF80B2AA))),
+                    .background(pillBrush),
             )
             // Tab labels + icons + live micro-badges
-            Row(Modifier.fillMaxSize().padding(bottom = 2.dp)) {
-                tabs.forEachIndexed { i, pg ->
+            Row(Modifier.fillMaxSize().padding(bottom = 3.dp)) {
+                leftTabs.forEachIndexed { i, pg ->
                     val near = ((1f - abs(pos - i)).coerceIn(0f, 1f)) * shown
                     val active = near > 0.5f
                     val labelColor = lerp(p.ink.copy(alpha = 0.78f), p.onAccent, near)
@@ -278,14 +280,14 @@ private fun TabBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, 
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(tabIcon(pg), null, Modifier.size(20.dp), tint = iconColor)
-                        Spacer(Modifier.width(7.dp))
+                        Icon(tabIcon(pg), null, Modifier.size(21.dp), tint = iconColor)
+                        Spacer(Modifier.width(8.dp))
                         Txt(pg.label, T.label(18.sp, if (active) FontWeight.ExtraBold else FontWeight.SemiBold), labelColor, minSize = 14.sp)
                         when (pg) {
                             Page.LIGHTS -> if (litCount > 0) {
-                                Spacer(Modifier.width(7.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Box(
-                                    Modifier.height(22.dp).widthIn(min = 22.dp).clip(Pill)
+                                    Modifier.height(23.dp).widthIn(min = 23.dp).clip(Pill)
                                         .background(if (active) Color(0xFF161E1D) else p.lightOn)
                                         .padding(horizontal = 6.dp),
                                     contentAlignment = Alignment.Center,
@@ -294,11 +296,11 @@ private fun TabBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, 
                                 }
                             }
                             Page.CLIMATE -> if (hvacOn && hvacTemp != null) {
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(7.dp))
                                 Box(
-                                    Modifier.height(22.dp).clip(Pill)
+                                    Modifier.height(23.dp).clip(Pill)
                                         .background(if (active) Color(0x2612201E) else p.raised)
-                                        .padding(horizontal = 6.dp),
+                                        .padding(horizontal = 7.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Txt("${hvacTemp}°", T.reading(12.sp), if (active) p.onAccent else p.ink)
@@ -311,69 +313,88 @@ private fun TabBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, 
             }
         }
 
-        // Right 1/3: hairline bridge + circular Mic + open borderless "• B Æ O  H U B" nameplate
-        Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Right 1/3 (above Now Playing): Media tab on the left + bigger Mic + `|` + BÆO HUB on the right
+        Box(Modifier.weight(1f).fillMaxHeight()) {
             Box(
-                Modifier.weight(1f).height(1.dp).background(
-                    Brush.horizontalGradient(
-                        0f to p.accent.copy(alpha = 0.24f),
-                        0.75f to Color.White.copy(alpha = 0.12f),
-                        1f to Color.Transparent,
-                    ),
-                ),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp)
+                    .background(Color.White.copy(alpha = 0.11f)),
             )
-            if (mic) {
-                val listening = vs.phase == VoicePhase.LISTENING
-                val micBg by animateColorAsState(if (listening) p.blush else p.surface, tween(180), label = "micBg")
+            Row(
+                Modifier.fillMaxSize().padding(bottom = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Media tab directly above the Now Playing card
+                val mActive = page == Page.MEDIA
+                val mLabelColor = lerp(p.ink.copy(alpha = 0.78f), p.onAccent, mediaActive)
+                val mIconColor = lerp(p.ink.copy(alpha = 0.68f), p.onAccent, mediaActive)
                 Box(
-                    Modifier.size(38.dp).clip(Pill).background(micBg)
-                        .border(1.dp, if (listening) p.blush else p.line, Pill)
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown()
-                                c.micDown()
-                                waitForUpOrCancellation()
-                                c.micUp()
-                            }
-                        },
+                    Modifier.height(42.dp).clip(Pill).tap { c.selectPage(Page.MEDIA) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    MicGlyph(if (listening) p.onBlush else p.ink.copy(alpha = 0.84f), 19.dp)
-                    if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(5.dp))
+                    Box(Modifier.matchParentSize().graphicsLayer { alpha = mediaActive }.background(pillBrush))
+                    Row(
+                        Modifier.padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(tabIcon(Page.MEDIA), null, Modifier.size(21.dp), tint = mIconColor)
+                        Spacer(Modifier.width(8.dp))
+                        Txt(Page.MEDIA.label, T.label(18.sp, if (mActive) FontWeight.ExtraBold else FontWeight.SemiBold), mLabelColor, minSize = 14.sp)
+                    }
                 }
-            }
-            val apps = page == Page.APPS
-            val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
-            HoldArea(
-                2_000L,
-                onHeld = { c.requestSettings() },
-                onTap = { c.selectPage(Page.APPS) },
-                modifier = Modifier.height(38.dp).widthIn(min = 186.dp).clip(Pill)
-                    .background(if (apps) p.accent else Color.Transparent),
-            ) {
-                Row(Modifier.align(Alignment.Center).fillMaxHeight().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val dotColor = when (conn) {
-                        ConnState.CONNECTED -> p.ok
-                        ConnState.DEMO -> p.apple
-                        ConnState.CONNECTING, ConnState.AUTHENTICATING -> p.warn
-                        else -> p.bad
+
+                Spacer(Modifier.weight(1f))
+
+                // Larger circular Mic button closer to BÆO HUB
+                if (mic) {
+                    val listening = vs.phase == VoicePhase.LISTENING
+                    val micBg by animateColorAsState(if (listening) p.blush else p.surface, tween(180), label = "micBg")
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(micBg)
+                            .border(1.dp, if (listening) p.blush else p.line, CircleShape)
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown()
+                                    c.micDown()
+                                    waitForUpOrCancellation()
+                                    c.micUp()
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MicGlyph(if (listening) p.onBlush else p.ink.copy(alpha = 0.88f), 22.dp)
+                        if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(6.dp))
                     }
-                    if (offline) {
-                        Box(Modifier.size(18.dp).clip(Pill).background(Color(0xFF161A1C)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.CloudOff, null, Modifier.size(12.dp), tint = p.bad)
+                }
+
+                val apps = page == Page.APPS
+                val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
+
+                // Crisp vertical `|` divider between Mic and BÆO HUB (no green dot)
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier.width(1.5.dp).height(22.dp).clip(Pill)
+                        .background(if (offline) p.bad else Color.White.copy(alpha = 0.22f)),
+                )
+                Spacer(Modifier.width(6.dp))
+
+                HoldArea(
+                    2_000L,
+                    onHeld = { c.requestSettings() },
+                    onTap = { c.selectPage(Page.APPS) },
+                    modifier = Modifier.height(42.dp).clip(Pill)
+                        .background(if (apps) p.accent else Color.Transparent),
+                ) {
+                    Row(Modifier.align(Alignment.Center).fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (offline) {
+                            Icon(Icons.Rounded.CloudOff, null, Modifier.size(15.dp), tint = if (apps) p.onAccent else p.bad)
+                            Spacer(Modifier.width(7.dp))
                         }
-                    } else if (apps) {
-                        Box(Modifier.size(14.dp).clip(Pill).background(Color(0xFF161A1C)), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(8.dp).clip(Pill).background(dotColor))
-                        }
-                    } else {
-                        Dot(dotColor, 7.dp)
+                        val wordColor = if (apps) p.onAccent else p.ink
+                        Txt("BÆO", T.wordmark(15.sp), wordColor)
+                        Spacer(Modifier.width(7.dp))
+                        Txt("HUB", T.wordmarkSuffix(15.sp), if (apps) wordColor else p.mute)
                     }
-                    Spacer(Modifier.width(9.dp))
-                    val wordColor = if (apps) p.onAccent else p.ink
-                    Txt("BÆO", T.wordmark(15.sp), wordColor)
-                    Spacer(Modifier.width(7.dp))
-                    Txt("HUB", T.wordmarkSuffix(15.sp), if (apps) wordColor else p.mute)
                 }
             }
         }

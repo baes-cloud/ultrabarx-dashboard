@@ -2,6 +2,13 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.6
+
+### Header layout polish & persistent Wi-Fi stability
+- **Media tab over Now Playing:** Moved the **Media** tab onto the right 1/3 directly above the Now Playing pane, giving **Climate**, **Blinds**, **Lights**, and **TV** generous even spacing across the left 2/3.
+- **Larger Mic + vertical `|` divider:** Enlarged the circular push-to-talk **Mic** button to `44 dp` next to **BÆO HUB**, replaced the green status dot with a crisp vertical `|` hairline divider, and increased the tab bar height to `52 dp` so the page cards and Now Playing pane align in height.
+- **High-performance `WifiLock`:** `PluginService` now acquires a `WIFI_MODE_FULL_HIGH_PERF` `WifiLock` (`WAKE_LOCK`) while running so wall-powered bars stay out of Wi-Fi power-save sleep across reboots.
+
 ## v1.1.5
 
 ### Full BÆO family redesign (Pixel widget + Astrion remote alignment)

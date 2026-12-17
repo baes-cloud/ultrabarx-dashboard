@@ -70,6 +70,7 @@ class PluginService : Service() {
         super.onCreate()
         startInForeground()
         val g = graph
+        g.wifiKeeper.acquireLock(this)
         val src = Source(g.bus).also { source = it; g.bus.register(it) }
         g.resubscribePlugin = { resubscribe() }
         startPluginClient(src)
@@ -194,6 +195,7 @@ class PluginService : Service() {
     override fun onDestroy() {
         registered = false
         graph.resubscribePlugin = null
+        graph.wifiKeeper.releaseLock()
         client?.stop()
         client = null
         source?.let { graph.bus.unregister(it) }

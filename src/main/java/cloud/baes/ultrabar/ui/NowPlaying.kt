@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,7 +112,7 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
                 ),
             )
         }
-        Row(Modifier.fillMaxSize().padding(11.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             // No picture from HA: video and TV audio input get a dark harbour tile; music uses the art chain.
             val b = c.browser
             if (art == null && (video || tvInput)) VideoFallbackPoster(isTvInput = tvInput, modifier = Modifier.fillMaxHeight().aspectRatio(artShape))

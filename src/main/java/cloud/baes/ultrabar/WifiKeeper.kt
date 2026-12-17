@@ -38,6 +38,30 @@ class WifiKeeper(private val watchdog: WifiWatchdog = WifiWatchdog()) {
         private const val TAG = "UltraBarWifi"
     }
 
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    /** Hold a high-performance Wi-Fi lock while the bar's foreground service is alive (keeps wall-powered radio out of power-save sleep). */
+    @Suppress("DEPRECATION")
+    fun acquireLock(context: Context) {
+        if (wifiLock?.isHeld == true) return
+        runCatching {
+            val wm = context.applicationContext.getSystemService(WifiManager::class.java) ?: return
+            val lock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "UltraBar:KeepWifi").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            wifiLock = lock
+            Log.i(TAG, "Acquired WIFI_MODE_FULL_HIGH_PERF lock")
+        }.onFailure { Log.w(TAG, "WifiLock acquire failed: ${it.message}") }
+    }
+
+    fun releaseLock() {
+        runCatching {
+            wifiLock?.let { if (it.isHeld) it.release() }
+            wifiLock = null
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun check(context: Context): WifiAction {
         val wm = context.applicationContext.getSystemService(WifiManager::class.java) ?: return WifiAction.NONE
