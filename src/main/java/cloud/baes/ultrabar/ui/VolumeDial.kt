@@ -24,7 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.E
@@ -95,7 +97,7 @@ fun VolumeDial(
         val numberSize = with(density) { (inner * if (text.length >= 3) 0.31f else 0.40f).toSp() }
         val captionSize = with(density) { (d * 0.11f).coerceIn(10.dp, 14.dp).toSp() }
         // Dimmed dials soften only the arc, never the text, so unjoined rooms stay >= 6.5:1 AA+.
-        val track = if (dimmed) p.glassHi.copy(alpha = 0.45f) else p.glassHi
+        val track = if (dimmed) p.raised.copy(alpha = 0.45f) else p.raised
         val arcFill = if (dimmed) p.accent.copy(alpha = 0.32f) else p.accent
         Canvas(Modifier.fillMaxSize()) {
             val full = size.minDimension
@@ -135,13 +137,13 @@ fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = M
     val p = LocalPalette.current
     val room = ui.volumeRoom?.let { E.ROOMS.getOrNull(it) }
     Column(
-        modifier.clip(Round12).frost(Color(0x94131B1E)).border(1.dp, Color.White.copy(alpha = 0.14f), Round12)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier.clip(Round16).background(Color(0xFF20272C)).border(1.dp, p.line, Round16)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Txt("Volume", T.headline(16.sp), p.ink)
+            Txt("VOLUME", T.label(12.sp, FontWeight.ExtraBold).copy(letterSpacing = 0.14.em), p.accent)
             Txt(if (room == null) "Knob: whole group · tap a room to turn it alone"
                 else "Knob: ${room.name} only · tap it again for the whole group",
                 T.body(13.sp), p.mute, Modifier.weight(1f))

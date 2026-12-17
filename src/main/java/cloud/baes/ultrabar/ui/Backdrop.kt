@@ -38,33 +38,32 @@ object Backdrop {
     const val W = 356
     const val H = 70
 
-    const val BASE_TOP = 0xFF1C2122.toInt()      // calm mineral slate-graphite
-    const val BASE_BOTTOM = 0xFF15191A.toInt()
-    const val GREEN = 0xFF213630.toInt()         // muted dusty sage-green (less green, Pixel-wallpaper tone)
-    const val MOSS = 0xFF1E2F2C.toInt()
+    const val BASE_TOP = 0xFF151A1E.toInt()      // calm mineral graphite (aligned with Pixel widget & Astrion)
+    const val BASE_BOTTOM = 0xFF1B2126.toInt()
+    const val GREEN = 0xFF1C2729.toInt()         // whisper of cool sea-slate
+    const val MOSS = 0xFF1A2427.toInt()
 
-    // Muted deep tones of the Sea glass hues: calm colour at low luminance, so light text stays AA.
-    const val TEAL = 0xFF203836.toInt()          // muted accent #8CBDB5
-    const val HARBOUR = 0xFF22333D.toInt()       // muted harbour #8FB3C2
-    const val ROSE = 0xFF4B2537.toInt()          // muted dusky rose/pink
-    const val MIST = 0xFF253631.toInt()          // muted sage mist
-    const val SHEEN = 0xFF8CBDB5.toInt()         // the light accent, a whisper along the top
+    // Deep mineral tones of the Sea glass hues: rich enough for Now Playing accent washes while keeping the field calm.
+    const val TEAL = 0xFF1E3736.toInt()          // from accent #8CBDB5
+    const val HARBOUR = 0xFF1F303A.toInt()       // from harbour #8FB3C2
+    const val ROSE = 0xFF3D2230.toInt()          // from rose/blush
+    const val MIST = 0xFF21322E.toInt()          // from mist #A3BBAE
+    const val SHEEN = 0xFF8CBDB5.toInt()         // subtle sea-glass breath along the top
 
-    /** No art (or grey art): the warm end, so the field still runs sage to rose. */
+    /** No art (or grey art): soft mineral rose undertone on the right end. */
     const val DEFAULT_TINT = ROSE
     val TINTS = listOf(TEAL, HARBOUR, ROSE, MIST)
 
     private class Blob(val x: Float, val y: Float, val r: Float, val color: Int, val strength: Float)
 
-    // Muted mineral field: soft dusty sage on the left, calm harbour-slate through the middle,
-    // and dusky rose/pink on the right, with the album-art tone as a subtle glow just inside it.
+    // Calm Bæo Night mineral-graphite canvas: near-neutral slate across the page with only a whisper
+    // of cool sea-slate on the left and a restrained art/rose undertone behind Now Playing on the right.
     private fun blobs(tint: Int) = listOf(
-        Blob(0.12f, -0.10f, 0.54f, GREEN, 0.72f),
-        Blob(0.46f, 1.20f, 0.46f, HARBOUR, 0.58f),
-        Blob(0.34f, 0.42f, 0.28f, MOSS, 0.30f),
-        Blob(0.74f, 0.55f, 0.22f, tint, 0.38f),
-        Blob(0.94f, 0.45f, 0.32f, ROSE, 0.90f),
-        Blob(0.30f, -1.2f, 0.30f, SHEEN, 0.06f),
+        Blob(0.14f, -0.10f, 0.50f, GREEN, 0.45f),
+        Blob(0.48f, 1.20f, 0.45f, HARBOUR, 0.28f),
+        Blob(0.86f, 0.50f, 0.28f, tint, 0.26f),
+        Blob(0.95f, 0.48f, 0.26f, ROSE, 0.22f),
+        Blob(0.28f, -1.2f, 0.30f, SHEEN, 0.04f),
     )
 
     /** The field as ARGB pixels, [w] x [h], for the bar's 1424:280 shape. */

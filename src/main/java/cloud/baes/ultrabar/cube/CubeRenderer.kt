@@ -40,9 +40,9 @@ class CubeRenderer(context: Context) {
         val DARK_INK = Color.rgb(0x12, 0x1E, 0x24)
         val ALARM_BG = Color.rgb(0x8E, 0x1F, 0x31)
         val HARBOUR = Color.rgb(0x8F, 0xB3, 0xC2)
-        val BAND = Color.rgb(0x25, 0x3B, 0x39)
-        val BAND_TOP = Color.rgb(0x2A, 0x46, 0x42)
-        val BAND_BOT = Color.rgb(0x20, 0x35, 0x33)
+        val BAND = Color.rgb(0x23, 0x2A, 0x2F)
+        val BAND_TOP = Color.rgb(0x28, 0x30, 0x36)
+        val BAND_BOT = Color.rgb(0x1F, 0x26, 0x2B)
     }
 
     private val bold: Typeface = font(context, R.font.manrope_800, Typeface.DEFAULT_BOLD)

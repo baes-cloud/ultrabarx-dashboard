@@ -3,6 +3,8 @@ package cloud.baes.ultrabar.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,13 +86,34 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
     }
     val frac = if (duration != null && duration > 0 && pos != null) (pos / duration).toFloat().coerceIn(0f, 1f) else 0f
 
-    // B12: no well, no outline. The blurred art is a pane of tinted glass on the colour field (the
-    // field's right end already takes the art's tone, so the two run into each other); a soft
-    // light along the top edge, as on the tab bead. No art: plain glass.
-    Box(modifier.clip(Round12).background(if (art == null) p.glass else Color.Transparent)) {
-        if (art != null) Image(art.blurred, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High, alpha = 0.9f)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.07f), 0.35f to Color.Transparent)))
-        Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Bæo Night Now Playing card: opaque mineral slate (#20272C) with a gentle 14% art glow
+    // contained inside the card (matching the phone widget's media pill) and circular transport discs.
+    Box(
+        modifier
+            .clip(Round16)
+            .background(Color(0xFF20272C))
+            .border(1.dp, Color(0xFF323C43), Round16),
+    ) {
+        if (art != null) {
+            Image(
+                art.blurred,
+                null,
+                Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.High,
+                alpha = 0.22f,
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.horizontalGradient(
+                        0f to Color(0x4020272C),
+                        0.55f to Color(0xD920272C),
+                        1f to Color(0xFF20272C),
+                    ),
+                ),
+            )
+        }
+        Row(Modifier.fillMaxSize().padding(11.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             // No picture from HA: video and TV audio input get a dark harbour tile; music uses the art chain.
             val b = c.browser
             if (art == null && (video || tvInput)) VideoFallbackPoster(isTvInput = tvInput, modifier = Modifier.fillMaxHeight().aspectRatio(artShape))
@@ -98,24 +121,30 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
             else ArtTile(art, Modifier.fillMaxHeight().aspectRatio(artShape), title ?: "Club")
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    // No group line since B8: the volume line below names the grouped rooms.
-                    Txt(title ?: when (state) { "unavailable" -> "Club speaker unavailable"; else -> "Nothing playing" }, T.headline(20.sp), p.ink, maxLines = 2)
-                    if (artist != null) Txt(artist, T.body(15.sp), p.mute)
-                    Spacer(Modifier.height(4.dp))
-                    Row(Modifier.clip(RoundedCornerShape(6.dp)).tap { c.volumeGroupTap() }.padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
+                    Txt(title ?: when (state) { "unavailable" -> "Club speaker unavailable"; else -> "Nothing playing" }, T.headline(19.sp), p.ink, maxLines = 2)
+                    if (artist != null) Txt(artist, T.body(14.sp), p.mute)
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (knobOnGroup) p.accent.copy(alpha = 0.20f) else p.raised)
+                            .then(if (knobOnGroup) Modifier.border(1.dp, p.accent.copy(alpha = 0.65f), RoundedCornerShape(50)) else Modifier)
+                            .tap { c.volumeGroupTap() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         val vc = if (knobOnGroup) p.accent else p.ink
-                        Icon(BarIcons.volume, null, Modifier.size(18.dp), tint = vc)
+                        Icon(BarIcons.volume, null, Modifier.size(15.dp), tint = if (knobOnGroup) p.accent else p.mute)
                         Spacer(Modifier.width(6.dp))
-                        Txt(volumeLine(c.clubVolumePct(), rooms), T.label(15.sp), vc, minSize = 12.sp)
+                        Txt(volumeLine(c.clubVolumePct(), rooms), T.label(13.sp), vc, minSize = 11.sp)
                     }
                 }
                 Column {
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.glassHi)) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF343F47))) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(p.accent))
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CtlButton(Glyph.PREV) { c.mediaCall("media_previous_track", "Previous") }
                         CtlButton(if (playing) Glyph.PAUSE else Glyph.PLAY, primary = true) { c.playPause() }
                         CtlButton(Glyph.NEXT) { c.mediaCall("media_next_track", "Next") }
@@ -129,10 +158,13 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
 @Composable
 private fun CtlButton(g: Glyph, primary: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
-    // 48 dp tall at least (B8): the most used touch targets on the bar.
-    Box(Modifier.size(width = if (primary) 64.dp else 56.dp, height = 48.dp).clip(Round10)
-        .background(if (primary) p.accent else p.glassHi).tap(onClick = onClick), contentAlignment = Alignment.Center) {
-        MediaGlyph(g, if (primary) p.onAccent else p.ink, 18.dp)
+    // Circular transport discs matching BÆO HOMO phone widget and Astrion BÆO SOUND.
+    Box(
+        Modifier.size(if (primary) 48.dp else 42.dp).clip(CircleShape)
+            .background(if (primary) p.accent else p.raised).tap(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        MediaGlyph(g, if (primary) p.onAccent else p.ink, if (primary) 19.dp else 17.dp)
     }
 }
 

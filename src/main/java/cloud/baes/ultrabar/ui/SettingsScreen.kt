@@ -1,7 +1,6 @@
 package cloud.baes.ultrabar.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,9 +51,8 @@ data class SettingsExtras(
 )
 
 private val SettingsPill = RoundedCornerShape(50)
-private val CardBg = Color(0xCC21282C)
-private val CardBorder = Color(0x1FFFFFFF)
-private val FieldBg = Color(0xB3151B1E)
+private val CardBg = Color(0xFF22292E)
+private val FieldBg = Color(0xFF161B1F)
 
 private data class SettingsTab(val label: String, val weight: Float)
 
@@ -135,12 +133,12 @@ fun SettingsScreen(
         onClose()
     }
 
-    Column(Modifier.fillMaxSize().frost(Color(0xEB131B1E)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().background(p.bg).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Top navigation bar: Settings + horizontal tab pill track + Cancel / Save.
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt("Settings", T.headline(20.sp), p.ink, Modifier.padding(start = 6.dp))
             Row(
-                Modifier.weight(1f).fillMaxHeight().clip(SettingsPill).background(Color(0x14FFFFFF)).border(1.dp, p.edge, SettingsPill).padding(3.dp),
+                Modifier.weight(1f).fillMaxHeight().clip(SettingsPill).background(p.surface).padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SETTINGS_TABS.forEachIndexed { i, t ->
@@ -155,12 +153,12 @@ fun SettingsScreen(
                 }
             }
             CenterBox(
-                Modifier.width(98.dp).fillMaxHeight().clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10).tap { onClose() },
+                Modifier.width(96.dp).fillMaxHeight().clip(SettingsPill).background(p.raised).tap { onClose() },
             ) {
                 Txt("Cancel", T.label(15.sp, FontWeight.Bold), p.ink)
             }
             CenterBox(
-                Modifier.width(98.dp).fillMaxHeight().clip(Round10).background(p.accent).tap { save() },
+                Modifier.width(96.dp).fillMaxHeight().clip(SettingsPill).background(p.accent).tap { save() },
             ) {
                 Txt("Save", T.label(15.sp, FontWeight.ExtraBold), p.onAccent)
             }
@@ -199,20 +197,20 @@ fun SettingsScreen(
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(
-                            Modifier.fillMaxWidth().weight(1.18f).clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10)
+                            Modifier.fillMaxWidth().weight(1.18f).clip(Round14).background(CardBg)
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Txt("Screensaver delay (dims further at night)", T.label(16.sp, FontWeight.Bold), p.ink)
-                            Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth().height(46.dp).clip(Round10).background(FieldBg).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 listOf(60 to "1m", 180 to "3m", 300 to "5m", 600 to "10m", 0 to "Off").forEach { (v, l) ->
                                     val on = saverSec == v
                                     CenterBox(
-                                        Modifier.weight(1f).fillMaxHeight().clip(Round10)
-                                            .background(if (on) p.accent else p.raised)
+                                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                                            .background(if (on) p.selected else Color.Transparent)
                                             .tap { saverSec = v },
                                     ) {
-                                        Txt(l, T.label(16.sp, FontWeight.ExtraBold), if (on) p.onAccent else p.ink)
+                                        Txt(l, T.label(15.sp, if (on) FontWeight.ExtraBold else FontWeight.SemiBold), if (on) p.onSelected else p.mute)
                                     }
                                 }
                             }
@@ -234,7 +232,7 @@ fun SettingsScreen(
                         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SettingFieldCard("Assist pipeline (local only)", pipeline, Settings.DEFAULT_PIPELINE, Modifier.weight(1.1f).fillMaxHeight()) { pipeline = it }
                             Column(
-                                Modifier.weight(0.9f).fillMaxHeight().clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10)
+                                Modifier.weight(0.9f).fillMaxHeight().clip(Round14).background(CardBg)
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -242,8 +240,8 @@ fun SettingsScreen(
                                 Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TvVolumeTarget.entries.forEach { t ->
                                         val on = tvTarget == t
-                                        CenterBox(Modifier.weight(1f).fillMaxHeight().clip(Round10).background(if (on) p.accent else p.raised).tap { tvTarget = t }) {
-                                            Txt(t.label, T.label(13.sp, FontWeight.Bold), if (on) p.onAccent else p.ink, minSize = 11.sp)
+                                        CenterBox(Modifier.weight(1f).fillMaxHeight().clip(SettingsPill).background(if (on) p.selected else p.raised).tap { tvTarget = t }) {
+                                            Txt(t.label, T.label(13.sp, FontWeight.Bold), if (on) p.onSelected else p.ink, minSize = 11.sp)
                                         }
                                     }
                                 }
@@ -304,13 +302,13 @@ fun SettingsScreen(
                             }
                             val cs = extras.cube
                             Column(
-                                Modifier.weight(0.9f).fillMaxHeight().clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10)
+                                Modifier.weight(0.9f).fillMaxHeight().clip(Round14).background(CardBg)
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Txt("Hub pairing (:7431)", T.body(12.sp), p.mute)
                                 CenterBox(
-                                    Modifier.fillMaxWidth().height(36.dp).clip(Round10)
+                                    Modifier.fillMaxWidth().height(36.dp).clip(SettingsPill)
                                         .background(if (cs?.paired == true) p.raised else p.accent)
                                         .tap(extras.onPairCube != null) { extras.onPairCube?.invoke() },
                                 ) {
@@ -355,7 +353,7 @@ fun SettingsScreen(
 private fun SettingToggleRow(title: String, subtitle: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     Row(
-        modifier.fillMaxWidth().clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10)
+        modifier.fillMaxWidth().clip(Round14).background(CardBg)
             .tap { onChange(!on) }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -388,14 +386,13 @@ private fun SettingFieldCard(
 ) {
     val p = LocalPalette.current
     Column(
-        modifier.fillMaxWidth().clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10)
+        modifier.fillMaxWidth().clip(Round14).background(CardBg)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Txt(label, T.body(12.sp), p.mute)
         Box(
             Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(FieldBg)
-                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -416,7 +413,7 @@ private fun SettingFieldCard(
 private fun StatusCard(title: String, detail: String, sub: String?, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     Column(
-        modifier.fillMaxWidth().clip(Round10).background(CardBg).border(1.dp, CardBorder, Round10)
+        modifier.fillMaxWidth().clip(Round14).background(CardBg)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {

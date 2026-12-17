@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -52,6 +53,8 @@ import kotlinx.coroutines.launch
 
 val Round10 = RoundedCornerShape(10.dp)
 val Round12 = RoundedCornerShape(12.dp)
+val Round14 = RoundedCornerShape(14.dp)
+val Round16 = RoundedCornerShape(16.dp)
 
 @Composable
 fun Txt(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1, minSize: TextUnit? = null) {
@@ -107,10 +110,9 @@ fun BoxScope.TileGlyph(icon: ImageVector, tint: Color, scale: Float = 1.05f) {
 }
 
 /**
- * The bar's basic target: a rounded tile with a big faint glyph ([TileGlyph]), a big title and a
- * small second line bottom-left (the same corner as the mix names). At least 56 dp tall in use,
- * because the touch is "not particularly sensitive". Titles shrink a little (to [Sz.titleMin])
- * before they ellipsise. [onLongClick] = a long press (light tiles open their popup).
+ * The bar's primary Bæo tile: crisp opaque mineral-graphite card (`Round14`), a clean circular
+ * icon disc top-left (retiring clipped watermark glyphs), an optional right-justified hint in the
+ * top-right corner so entity names always align on the same baseline, and an optional bottom level bar.
  */
 @Composable
 fun Chip(
@@ -118,48 +120,140 @@ fun Chip(
     modifier: Modifier = Modifier,
     sub: String? = null,
     look: ChipLook = ChipLook.PLAIN,
-    titleSize: Int = 22,
+    titleSize: Int = 20,
     enabled: Boolean = true,
     outlined: Boolean = false,
     icon: ImageVector? = null,
-    /** 0..1: a thin level bar along the bottom edge (lamp brightness, B8). */
+    /** Optional short right-justified badge/hint in the top-right corner (e.g. "hold · library"). */
+    topRightHint: String? = null,
+    /** 0..1: a thin level bar along the bottom edge (lamp brightness / speaker volume). */
     level: Float? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val p = LocalPalette.current
-    val (bg, fg, subFg) = chipColors(look, p)
+    val style = chipStyle(look, p)
     val box = modifier
-        .clip(Round10)
-        .background(bg)
-        .then(if (outlined) Modifier.border(3.dp, p.ink, Round10) else Modifier)
+        .clip(Round14)
+        .background(style.bg)
+        .then(
+            when {
+                outlined -> Modifier.border(2.dp, p.ink, Round14)
+                style.border != null -> Modifier.border(1.dp, style.border, Round14)
+                else -> Modifier
+            },
+        )
         .alpha(if (enabled) 1f else 0.45f)
         .then(if (onClick != null) Modifier.tapOrHold(enabled, onClick, onLongClick) else Modifier)
     val titleStyle = T.label(titleSize.sp)
-    val minTitle = if (titleSize.sp < Sz.titleMin) titleSize.sp else Sz.titleMin
-    Box(box) {
-        if (icon != null) TileGlyph(icon, fg)
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 9.dp)) {
-            Txt(title, titleStyle, fg, minSize = minTitle)
-            if (sub != null) Txt(sub, T.body(Sz.sub), subFg, minSize = 12.sp)
+    val minTitle = if (titleSize.sp < 14.sp) titleSize.sp else 14.sp
+    BoxWithConstraints(box) {
+        val compact = maxHeight < 100.dp
+        val discSize = if (compact) 26.dp else 34.dp
+        val iconSize = if (compact) 15.dp else 19.dp
+        val topPad = if (compact) 7.dp else 10.dp
+        val bottomPad = when {
+            level != null && compact -> 10.dp
+            level != null -> 12.dp
+            compact -> 7.dp
+            else -> 10.dp
         }
-        if (level != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(level.coerceIn(0f, 1f)).height(5.dp).background(fg.copy(alpha = 0.6f)))
+        if (icon != null || topRightHint != null) {
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = topPad),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (icon != null) {
+                    Box(
+                        Modifier.size(discSize).clip(CircleShape).background(style.discBg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, null, Modifier.size(iconSize), tint = style.discFg)
+                    }
+                } else {
+                    Spacer(Modifier.size(1.dp))
+                }
+                if (topRightHint != null) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(p.raised.copy(alpha = 0.85f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Txt(topRightHint, T.label(11.sp), p.mute)
+                    }
+                }
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(start = 11.dp, end = 10.dp, bottom = bottomPad),
+        ) {
+            Txt(title, titleStyle, style.fg, minSize = minTitle)
+            if (sub != null) Txt(sub, T.body(13.sp), style.subFg, minSize = 11.sp)
+        }
+        if (level != null) {
+            Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = if (compact) 4.dp else 5.dp)
+                    .height(if (compact) 3.dp else 4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(style.barTrack),
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0f, 1f)).background(style.barFill))
+            }
+        }
     }
 }
 
-/** Fill, text and second-line colours for a chip look. */
-fun chipColors(look: ChipLook, p: Palette): Triple<Color, Color, Color> = when (look) {
-    // B12: plain tiles are glass over the colour field, no outline.
-    ChipLook.PLAIN -> Triple(p.glass, p.ink, p.mute)
-    ChipLook.SELECTED -> Triple(p.accent, p.onAccent, p.onAccent.copy(alpha = 0.8f))
-    ChipLook.LIT -> Triple(p.lightOn, p.onLightOn, p.onLightOn.copy(alpha = 0.72f))
-    // Mist is a fill only: dark text on it by day and by night.
-    ChipLook.ACCENT -> Triple(p.mist, Color(0xFF121E24), Color(0xFF33444A))
-    // Something to act on (an unlocked door): the blush warning fill, as on the alert cards.
-    ChipLook.WARN -> Triple(p.blush, p.onBlush, p.onBlush.copy(alpha = 0.8f))
-    // "All off" (Bae, 2026-12-11): a deep rose, so the one destructive tile stands apart (B12: deep rose glass).
-    ChipLook.OFF -> Triple(p.offFill, p.rose, p.rose.copy(alpha = 0.8f))
+private data class ChipVisual(
+    val bg: Color,
+    val border: Color?,
+    val fg: Color,
+    val subFg: Color,
+    val discBg: Color,
+    val discFg: Color,
+    val barTrack: Color,
+    val barFill: Color,
+)
+
+private fun chipStyle(look: ChipLook, p: Palette): ChipVisual = when (look) {
+    ChipLook.PLAIN -> ChipVisual(
+        bg = p.surface, border = null, fg = p.ink, subFg = p.mute,
+        discBg = p.raised, discFg = p.mute,
+        barTrack = p.raised, barFill = p.accent,
+    )
+    ChipLook.SELECTED -> ChipVisual(
+        bg = Color(0xFF263434), border = p.accent.copy(alpha = 0.45f), fg = p.ink, subFg = p.accent,
+        discBg = p.accent, discFg = p.onAccent,
+        barTrack = Color(0xFF324442), barFill = p.accent,
+    )
+    // BÆO HOMO lit-light grammar: warm olive-graphite card + glowing yellow circular disc (never blinding full slab).
+    ChipLook.LIT -> ChipVisual(
+        bg = Color(0xFF323125), border = p.lightOn.copy(alpha = 0.36f), fg = p.ink, subFg = p.lightOn,
+        discBg = p.lightOn, discFg = p.onLightOn,
+        barTrack = Color(0xFF423F2E), barFill = p.lightOn,
+    )
+    // Gunmetal Grey active pill/button (Climate/Blinds active modes).
+    ChipLook.ACCENT -> ChipVisual(
+        bg = p.selected, border = null, fg = p.onSelected, subFg = p.onSelected.copy(alpha = 0.8f),
+        discBg = Color(0x3312201E), discFg = p.onSelected,
+        barTrack = Color(0x3312201E), barFill = p.accent,
+    )
+    ChipLook.WARN -> ChipVisual(
+        bg = p.blush, border = null, fg = p.onBlush, subFg = p.onBlush.copy(alpha = 0.82f),
+        discBg = p.onBlush, discFg = p.blush,
+        barTrack = p.onBlush.copy(alpha = 0.2f), barFill = p.onBlush,
+    )
+    // Destructive ("All off" / "TV off"): calm dark rose-slate with circular rose disc.
+    ChipLook.OFF -> ChipVisual(
+        bg = p.offFill, border = Color(0xFF5C303C), fg = p.rose, subFg = p.rose.copy(alpha = 0.8f),
+        discBg = Color(0xFF4E2532), discFg = p.bad,
+        barTrack = Color(0xFF4E2532), barFill = p.bad,
+    )
 }
+
+/** Fill, text and second-line colours for a chip look (kept for compatibility). */
+fun chipColors(look: ChipLook, p: Palette): Triple<Color, Color, Color> =
+    chipStyle(look, p).let { Triple(it.bg, it.fg, it.subFg) }
 
 /** A card that holds a page. */
 @Composable
@@ -186,8 +280,8 @@ fun HoldButton(
     val fire = rememberUpdatedState(onHeld)
     Box(
         modifier
-            .clip(Round10)
-            .background(p.glass)
+            .clip(Round14)
+            .background(p.surface)
             .pointerInput(holdMs) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -204,10 +298,18 @@ fun HoldButton(
     ) {
         // Deep Sea-glass crimson fill keeps #EDF2EF ink above 8:1 AAA throughout the hold.
         Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(Color(0xFF8E1F31)))
-        if (icon != null) TileGlyph(icon, p.ink)
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 9.dp)) {
-            Txt(title, T.label(Sz.title), p.ink, minSize = Sz.titleMin)
-            Txt(sub, T.body(Sz.sub), p.mute, minSize = 12.sp)
+        if (icon != null) {
+            Box(
+                Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 10.dp)
+                    .size(34.dp).clip(CircleShape).background(p.raised),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, Modifier.size(19.dp), tint = p.mute)
+            }
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 11.dp, end = 10.dp, bottom = 10.dp)) {
+            Txt(title, T.label(20.sp), p.ink, minSize = 14.sp)
+            Txt(sub, T.body(13.sp), p.mute, minSize = 11.sp)
         }
     }
 }

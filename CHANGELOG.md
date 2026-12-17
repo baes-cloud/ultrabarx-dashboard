@@ -2,6 +2,15 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.5
+
+### Full BÆO family redesign (Pixel widget + Astrion remote alignment)
+- **Mineral graphite canvas & opaque tonal architecture:** Retired frosted green glass and clipped giant watermark glyphs (`TileGlyph`) across all pages in favour of crisp `#161B1F -> #22292E -> #2E373E` tonal stepping, `#476964` Gunmetal Grey active controls, and circular icon discs matching the BÆO phone widget and Astrion remotes.
+- **Unified 2:1 grid-locked header `TabBar`:** Trackless left 2/3 tab row over a `1 dp` baseline hairline with a sliding top-lit Sea-glass pill, live yellow/dark-flipped **Lights** count badge, live **Climate** setpoint pill, and a right 1/3 hairline bridge leading to the circular **Mic** button and borderless wide-tracked `• B Æ O  H U B` nameplate.
+- **TV & `BÆO HUB` page re-organisation:** Moved the front door lock, 1.5 s hold-to-unlock, and auto-lights toggle from the TV tab's second row onto the `BÆO HUB` tab alongside a `LineOS` home shortcut. The **TV** tab now renders 5 full-height aligned cards (`TV on`, `iview`, `Plex`, `BBC`, `TV off`) with `knob: Sonos` and `hold · library` right-justified in the top-right corner so all 5 main titles align on the exact same baseline.
+- **Lights, Climate, Blinds, and Now Playing polish:** Warm olive-graphite lit-light tiles with yellow circular discs + Astrion `SCENES` hairline rule and colour-dotted pill buttons; 2-card grouped Climate layout with Gunmetal active modes and blush Balcony alert; Blinds recessed segmented rails; opaque `NowPlaying` card with `48 dp` circular Sea-glass Play/Pause disc and inline volume pill.
+- **Overlays, OLED Screensaver, Browsers, Settings & VivoCube:** Pure OLED black `#080A0C` screensaver with warm blush clock, `BÆO HUB` signature, and blush progress bar; VivoCube-aligned dark alert cards with `6 dp` left severity stripes; Astrion circular colour swatches and 4 warmth preset pills (`Candle`, `Warm`, `Soft`, `Day`) in `LightPopup`; pill chips and opaque card footers in Plex and Media browsers; borderless tonal stepping in Settings; neutral Night graphite event tray on VivoCube.
+
 ## v1.1.4
 
 ### Visual polish & Lights update

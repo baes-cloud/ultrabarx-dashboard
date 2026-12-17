@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
@@ -102,9 +103,9 @@ fun BrowserPanel(b: MediaBrowser, s: BrowserState, c: Controller, playingId: Str
 }
 
 @Composable
-private fun SquareButton(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = LocalPalette.current.ink, bg: Color = LocalPalette.current.glass, onClick: () -> Unit) {
-    Box(modifier.size(HeaderH).clip(Round10).background(bg).tap(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(22.dp), tint = tint)
+private fun SquareButton(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = LocalPalette.current.ink, bg: Color = LocalPalette.current.raised, onClick: () -> Unit) {
+    Box(modifier.size(HeaderH).clip(CircleShape).background(bg).tap(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(20.dp), tint = tint)
     }
 }
 
@@ -116,14 +117,14 @@ private fun BrowserHeader(b: MediaBrowser, s: BrowserState, c: Controller, modif
         else SquareButton(Icons.Rounded.ArrowBackIosNew) { c.touch(); b.back() }
         Crumbs(b, s, c)
         val chips = if (showChips) Rows.chips(s) else emptyList()
-        LazyRow(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             itemsIndexed(chips, key = { _, h -> h.label }) { _, h ->
-                Box(Modifier.fillMaxHeight().clip(Round10).background(if (h.selected) p.accent else p.glass)
+                Box(Modifier.fillMaxHeight().clip(Round50).background(if (h.selected) p.selected else p.raised)
                     .tap { c.touch(); h.to?.let(b::replace); h.chip?.let(b::searchChip) }
-                    .padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
+                    .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Txt(h.label, T.label(16.sp), if (h.selected) p.onAccent else p.ink)
-                        h.count?.let { Txt(" $it", T.body(14.sp), if (h.selected) p.onAccent.copy(alpha = 0.75f) else p.mute) }
+                        Txt(h.label, T.label(15.sp, if (h.selected) FontWeight.ExtraBold else FontWeight.SemiBold), if (h.selected) p.onSelected else p.ink)
+                        h.count?.let { Txt(" $it", T.body(13.sp), if (h.selected) p.onSelected.copy(alpha = 0.78f) else p.mute) }
                     }
                 }
             }
@@ -131,7 +132,7 @@ private fun BrowserHeader(b: MediaBrowser, s: BrowserState, c: Controller, modif
         // Fresh plays nothing (keep first), so no room to pick there.
         if (s.level !is Level.Fresh && s.level !is Level.FreshPage) RoomChip(b, s, c)
         // Press and hold to search by voice, like the small top key; let go when done.
-        if (b.voiceSearch != null) Box(Modifier.size(HeaderH).clip(Round10).background(if (s.listening) p.blush else p.glass)
+        if (b.voiceSearch != null) Box(Modifier.size(HeaderH).clip(CircleShape).background(if (s.listening) p.blush else p.raised)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -167,14 +168,14 @@ private fun RoomChip(b: MediaBrowser, s: BrowserState, c: Controller) {
     val p = LocalPalette.current
     val (room, extra) = Rows.roomChip(s)
     val open = s.level == Level.PlayIn
-    Row(Modifier.fillMaxHeight().clip(Round10).background(if (open) p.accent else p.glassHi)
-        .tap { c.touch(); b.openPlayIn() }.padding(horizontal = 12.dp),
+    Row(Modifier.fillMaxHeight().clip(Round50).background(if (open) p.selected else p.raised)
+        .tap { c.touch(); b.openPlayIn() }.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        val fg = if (open) p.onAccent else p.ink
-        Icon(Icons.Rounded.Speaker, null, Modifier.size(20.dp), tint = fg)
+        val fg = if (open) p.onSelected else p.ink
+        Icon(Icons.Rounded.Speaker, null, Modifier.size(18.dp), tint = if (open) p.accent else p.mute)
         Spacer(Modifier.width(6.dp))
-        Txt(room, T.label(17.sp), fg)
-        extra?.let { Txt(" $it", T.body(14.sp), if (open) fg.copy(alpha = 0.75f) else p.mute) }
+        Txt(room, T.label(15.sp, FontWeight.SemiBold), fg)
+        extra?.let { Txt(" $it", T.body(13.sp), if (open) fg.copy(alpha = 0.78f) else p.mute) }
     }
 }
 
@@ -245,9 +246,18 @@ fun BrowserTile(b: MediaBrowser, t: Tile, modifier: Modifier, focused: Boolean =
             return
         }
         TileKind.MESSAGE -> {
-            Box(modifier.clip(Round10).background(p.blush).then(if (focused) Modifier.border(3.dp, p.ink, Round10) else Modifier).tap(onClick = onClick)) {
-                TileGlyph(Icons.Rounded.Refresh, p.onBlush)
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+            Row(
+                modifier.clip(Round14).background(p.blush)
+                    .then(if (focused) Modifier.border(2.5.dp, p.ink, Round14) else Modifier)
+                    .tap(onClick = onClick)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(p.onBlush), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Refresh, null, Modifier.size(24.dp), tint = p.blush)
+                }
+                Column {
                     Txt(t.title, T.label(Sz.title), p.onBlush)
                     t.sub?.let { Txt(it, T.body(Sz.sub), p.onBlush.copy(alpha = 0.8f), maxLines = 2) }
                     Txt("Tap to try again", T.label(Sz.sub), p.onBlush)
@@ -257,20 +267,24 @@ fun BrowserTile(b: MediaBrowser, t: Tile, modifier: Modifier, focused: Boolean =
         }
         else -> {}
     }
-    Box(modifier.clip(Round10).background(p.glass)
+    Box(modifier.clip(Round14).background(p.surface)
         .then(when {
-            focused -> Modifier.border(3.dp, p.ink, Round10)
-            playing -> Modifier.border(3.dp, p.accent, Round10)
+            focused -> Modifier.border(2.5.dp, p.ink, Round14)
+            playing -> Modifier.border(2.dp, p.accent, Round14)
             else -> Modifier
         })
         .alpha(if (t.enabled) 1f else 0.45f)
         .tap(onClick = onClick)) {
         t.art?.let { ArtImage(b, it, Modifier.fillMaxSize()) } ?: GeneratedTile(t.title, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Scrim)))
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 8.dp, bottom = 7.dp)) {
+        // Clean opaque dark bottom strip so collage titles never clash with bright artwork.
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .background(Color(0xEB181F24))
+                .padding(horizontal = 9.dp, vertical = 6.dp),
+        ) {
             val big = t.kind == TileKind.SOURCE
-            Txt(t.title, T.headline(if (big) Sz.title else 18.sp), OnScrim, maxLines = if (big) 1 else 2, minSize = 14.sp)
-            t.sub?.let { Txt(it, T.body(14.sp), OnScrim.copy(alpha = 0.82f)) }
+            Txt(t.title, T.headline(if (big) 19.sp else 16.sp), OnScrim, maxLines = if (big) 1 else 2, minSize = 13.sp)
+            t.sub?.let { Txt(it, T.body(13.sp), OnScrim.copy(alpha = 0.78f)) }
         }
         val tag = when {
             playing -> "playing"
@@ -471,14 +485,18 @@ private fun TrackCard(t: Tile, modifier: Modifier, focused: Boolean, onClick: ()
 fun SetsTile(b: MediaBrowser, s: BrowserState, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     val ids = s.library.newest.take(4).map { "/art/${it.id}" }
-    Box(modifier.clip(Round10).background(p.glass).tap(onClick = onClick)) {
+    Box(modifier.clip(Round14).background(p.surface).tap(onClick = onClick)) {
         if (ids.isNotEmpty()) ArtImage(b, ArtReq.Collage("collage:sets:" + ids.joinToString(","), "Sets", ids), Modifier.fillMaxSize())
         else GeneratedTile("Sets", Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Scrim)))
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0.34f to Color.Transparent, 0.72f to Color(0xC214191D), 1f to Color(0xF014191D)),
+            ),
+        )
         Txt("Sets", T.headline(Sz.title), OnScrim, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 8.dp, bottom = 7.dp), minSize = Sz.titleMin)
         if (s.freshUnseen && s.fresh.items.isNotEmpty()) {
-            Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(Round50).background(p.apple).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Txt("${s.fresh.items.size} fresh", T.label(13.sp), Color(0xFF12201E))
+            Box(Modifier.align(Alignment.TopStart).padding(7.dp).clip(Round50).background(p.apple).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                Txt("${s.fresh.items.size} fresh", T.label(12.sp, FontWeight.ExtraBold), Color(0xFF12201E))
             }
         }
     }

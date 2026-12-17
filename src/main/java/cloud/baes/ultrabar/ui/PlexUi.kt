@@ -227,8 +227,8 @@ private fun PlexHeader(px: PlexBrowser, s: PlexState, c: Controller) {
                 val kb = LocalSoftwareKeyboardController.current
                 LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                 Row(
-                    Modifier.weight(1f).fillMaxHeight().clip(Round10).background(Color(0xB3151B1E))
-                        .border(1.dp, p.edge, Round10).padding(horizontal = 12.dp),
+                    Modifier.weight(1f).fillMaxHeight().clip(PlexPill).background(p.surface)
+                        .border(1.dp, p.line, PlexPill).padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -263,7 +263,7 @@ private fun PlexHeader(px: PlexBrowser, s: PlexState, c: Controller) {
         }
         if (px.voiceSearch != null) {
             Box(
-                Modifier.size(PlexHeaderH).clip(Round10).background(if (s.listening) p.blush else p.glass)
+                Modifier.size(PlexHeaderH).clip(CircleShape).background(if (s.listening) p.blush else p.raised)
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown()
@@ -289,22 +289,22 @@ private fun sectionIcon(type: String, title: String): ImageVector = when {
 @Composable
 private fun PlexSquareBtn(icon: ImageVector, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Box(Modifier.size(PlexHeaderH).clip(Round10).background(p.glass).tap(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(21.dp), tint = p.ink)
+    Box(Modifier.size(PlexHeaderH).clip(CircleShape).background(p.raised).tap(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(20.dp), tint = p.ink)
     }
 }
 
 @Composable
 private fun PlexPillChip(label: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val fg = if (selected) p.onAccent else p.ink
+    val fg = if (selected) p.onSelected else p.ink
     Row(
-        Modifier.fillMaxHeight().clip(Round10).background(if (selected) p.accent else p.glass)
-            .tap(onClick = onClick).padding(horizontal = 11.dp),
+        Modifier.fillMaxHeight().clip(PlexPill).background(if (selected) p.selected else p.raised)
+            .tap(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = if (selected) fg else p.accent)
+        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = if (selected) p.accent else p.mute)
         Txt(label, T.label(15.sp, if (selected) FontWeight.ExtraBold else FontWeight.SemiBold), fg)
     }
 }
@@ -446,13 +446,17 @@ private fun PlexMediaTile(px: PlexBrowser, e: PlexEntry, modifier: Modifier, foc
     val p = LocalPalette.current
     Box(
         modifier
-            .clip(Round10)
-            .background(p.glass)
-            .then(if (focused) Modifier.border(3.dp, p.ink, Round10) else Modifier)
+            .clip(Round14)
+            .background(p.surface)
+            .then(if (focused) Modifier.border(2.5.dp, p.ink, Round14) else Modifier)
             .tap(onClick = onClick),
     ) {
         PlexPosterImage(px, e, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.38f to Color.Transparent, 1f to PlexScrim)))
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0.42f to Color.Transparent, 0.78f to Color(0xCC14191D), 1f to Color(0xF514191D)),
+            ),
+        )
 
         // Top-left tag: compact play icon + badge on narrow 2:3 posters so it never collides
         // with the top-right WatchedMark; full "S1E3 · Resume" on 16:9 wide episode stills.

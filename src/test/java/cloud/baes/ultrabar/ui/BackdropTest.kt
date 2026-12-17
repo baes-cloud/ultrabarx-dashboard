@@ -36,8 +36,8 @@ class BackdropTest {
         for (tint in Backdrop.TINTS) {
             val px = Backdrop.render(tint, 89, 18)
             assertTrue(px.all { ArtBlur.luminance(it) < 0.12 })
-            // Not just graphite: some pixel is clearly tinted (channels apart by 30+).
-            assertTrue(px.any { v -> val r = (v shr 16) and 255; val g = (v shr 8) and 255; val b = v and 255; maxOf(r, g, b) - minOf(r, g, b) >= 30 })
+            // Calm mineral graphite: subtly tinted (channels apart by 8+), never flat grey or loud neon.
+            assertTrue(px.any { v -> val r = (v shr 16) and 255; val g = (v shr 8) and 255; val b = v and 255; maxOf(r, g, b) - minOf(r, g, b) >= 8 })
         }
     }
 

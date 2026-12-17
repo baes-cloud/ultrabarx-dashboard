@@ -22,7 +22,7 @@ data class Palette(
     /** Below bg: the now-playing well, so it reads as its own thing next to the page (B8). */
     val well: Color,
     val ink: Color, val mute: Color,
-    val accent: Color, val onAccent: Color, val selected: Color,
+    val accent: Color, val onAccent: Color, val selected: Color, val onSelected: Color = Color(0xFFEDF2EF),
     val harbour: Color, val rose: Color,
     val blush: Color, val onBlush: Color, val mist: Color, val sea: Color, val apple: Color,
     val ok: Color, val warn: Color, val bad: Color,
@@ -54,18 +54,17 @@ val Day = Palette(
     glass = Color(0x8CFFFFFF), glassHi = Color(0xB3FFFFFF), edge = Color(0x2E121E24), offFill = Color(0xFF7A2E43),
 )
 
-/** Sea glass Night: the bar's only palette (dark only, Bae 2026-12-11). */
+/** Sea glass Night: calm mineral graphite aligned with BÆO HOMO and Astrion remotes. */
 val Night = Palette(
     night = true,
-    bg = Color(0xFF1E2326), surface = Color(0xFF293034), raised = Color(0xFF333B40), line = Color(0xFF3F494E), well = Color(0xFF161A1C),
-    // Mute lifted from the system's #A7B4B1 (B12): second lines sit on glass over the colour
-    // field now, and #A7B4B1 drops under 4.5:1 there. BackdropTest holds the line.
-    ink = Color(0xFFEDF2EF), mute = Color(0xFFC6D0CD),
-    accent = Color(0xFF8CBDB5), onAccent = Color(0xFF12201E), selected = Color(0xFF8CBDB5),
+    bg = Color(0xFF161B1F), surface = Color(0xFF22292E), raised = Color(0xFF2E373E), line = Color(0xFF3A454D), well = Color(0xFF13171A),
+    ink = Color(0xFFEDF2EF), mute = Color(0xFFA7B4B1),
+    accent = Color(0xFF8CBDB5), onAccent = Color(0xFF12201E), selected = Color(0xFF476964), onSelected = Color(0xFFEDF2EF),
     harbour = Color(0xFF8FB3C2), rose = Color(0xFFEAC3BD),
     blush = Color(0xFFE6BCB6), onBlush = Color(0xFF3E1C26), mist = Color(0xFFA3BBAE), sea = Color(0xFF8CBDB5), apple = Color(0xFFD3D69A),
     ok = Color(0xFF8CBDB5), warn = Color(0xFFF5D76E), bad = Color(0xFFFF9AA5),
-    lightOn = Color(0xFFF5D76E), onLightOn = Color(0xFF121E24),
+    lightOn = Color(0xFFF5D76E), onLightOn = Color(0xFF2E2700),
+    glass = Color(0xFF22292E), glassHi = Color(0xFF2E373E), edge = Color(0x24FFFFFF), offFill = Color(0xFF262226),
 )
 
 /** Manrope for everything, numerals included (800 readings, 300 big clock), tabular figures. */
@@ -98,9 +97,9 @@ object T {
         letterSpacing = (-0.02).em, fontFeatureSettings = TNUM, lineHeight = size,
     )
     fun headline(size: TextUnit = 18.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.02).em)
-    fun wordmark(size: TextUnit = 18.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = 0.04.em)
-    /** Spaced thin suffix ("HUB") matching the Astrion BÆOSOUND / BÆOREMOTE nameplate. */
-    fun wordmarkSuffix(size: TextUnit = 18.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.26.em)
+    fun wordmark(size: TextUnit = 16.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = 0.22.em)
+    /** Spaced thin suffix ("HUB") matching the Astrion BÆOREMOTE and phone widget BÆOHOMO nameplates. */
+    fun wordmarkSuffix(size: TextUnit = 16.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.28.em)
 }
 
 val LocalPalette = staticCompositionLocalOf { Night }
