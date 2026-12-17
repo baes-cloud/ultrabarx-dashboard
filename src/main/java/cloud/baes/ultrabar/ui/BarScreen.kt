@@ -1,10 +1,13 @@
 package cloud.baes.ultrabar.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Blinds
@@ -22,12 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.abs
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -164,7 +164,7 @@ fun BarScreen(
                 .pointerInput(ui.screensaver) {
                     if (!ui.screensaver) awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); c.touch() }
                 }
-                .padding(8.dp),
+                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = if (ui.screenOff || ui.screensaver) 8.dp else 0.dp),
         ) {
             if (ui.screenOff && !alarm) {
                 ScreenOff(c)
@@ -172,8 +172,8 @@ fun BarScreen(
                 Screensaver(ents, ui, c, ha, now)
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    TabBar(ui.page, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(48.dp))
-                    Spacer(Modifier.height(8.dp))
+                    TabBar(ui.page, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(50.dp))
+                    Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(2f).fillMaxHeight()) {
                             // No panel since B12: the page's tiles sit straight on the colour field.
@@ -226,88 +226,179 @@ private fun tabIcon(pg: Page): androidx.compose.ui.graphics.vector.ImageVector =
 }
 
 /**
- * B12 tabs: one glass track (the only hairline on the bar: it marks the nav zone) with a
- * sliding accent bead under the page you're on. Labels near the bead fade to the dark
- * on-accent text as it passes, so the slide reads as one piece. Each tab's touch area is the
- * full 48 dp track height; the bead is inset 4 dp. Mic and the BÆO mark are glass pills
- * beside it (tap BÆO = Apps, the bead fades out; hold 2 s = Settings).
+ * Hanging upside-down filing-cabinet folder tab shape: flat top edge welded to the top rail,
+ * gently tapered outer shoulders, and smooth machined bottom corners.
+ */
+private fun hangingTabPath(w: Float, h: Float, taper: Float, r: Float): Path = Path().apply {
+    val t = taper.coerceAtMost(w * 0.2f)
+    val rad = r.coerceAtMost(minOf((w - 2f * t) * 0.4f, h * 0.4f))
+    moveTo(0f, 0f)
+    lineTo(w, 0f)
+    lineTo(w - t, h - rad)
+    quadraticTo(w - t, h, w - t - rad, h)
+    lineTo(t + rad, h)
+    quadraticTo(t, h, t, h - rad)
+    close()
+}
+
+private fun hangingTabOutline(w: Float, h: Float, taper: Float, r: Float): Path = Path().apply {
+    val t = taper.coerceAtMost(w * 0.2f)
+    val rad = r.coerceAtMost(minOf((w - 2f * t) * 0.4f, h * 0.4f))
+    moveTo(0f, 0f)
+    lineTo(t, h - rad)
+    quadraticTo(t, h, t + rad, h)
+    lineTo(w - t - rad, h)
+    quadraticTo(w - t, h, w - t, h - rad)
+    lineTo(w, 0f)
+}
+
+private val HangingTabShape = GenericShape { size, _ ->
+    val taper = size.height * 0.18f
+    val r = size.height * 0.18f
+    addPath(hangingTabPath(size.width, size.height, taper, r))
+}
+
+/**
+ * Retro-tech filing-cabinet hanging index tabs welded to a top rail:
+ * active tab drops lower in solid sea-glass mint with dark ink and a machined top notch;
+ * inactive tabs hang shorter in matte charcoal-slate with crisp folder outlines and 01..05 index codes.
  */
 @Composable
 private fun TabBar(page: Page, conn: ConnState, c: Controller, mic: Boolean, vs: VoiceState, modifier: Modifier) {
     val p = LocalPalette.current
     val tabs = Page.entries.filter { it != Page.APPS }
-    val idx = tabs.indexOf(page)
-    var last by remember { mutableIntStateOf(0) }
-    if (idx >= 0) last = idx
-    val pos by animateFloatAsState(last.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "tab")
-    val shown by animateFloatAsState(if (idx >= 0) 1f else 0f, tween(220), label = "bead")
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clip(Pill).background(p.glass.copy(alpha = 0.06f)).border(1.dp, p.edge, Pill)) {
-            val slot = maxWidth / tabs.size
-            // The bead: accent, with a soft light along its top edge so it reads as glass.
-            Box(
-                Modifier.offset { IntOffset((slot * pos).roundToPx(), 0) }.width(slot).fillMaxHeight().padding(4.dp)
-                    .graphicsLayer { alpha = shown }.clip(Pill).background(p.accent)
-                    .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.28f), 0.55f to Color.Transparent)),
-            )
-            Row(Modifier.fillMaxSize()) {
+    val tabMatte = Color(0xFF1A2022)
+    val tabBorder = Color(0x36FFFFFF)
+    Box(modifier) {
+        // Top suspension rail along the bezel edge.
+        Box(Modifier.fillMaxWidth().height(2.dp).background(p.accent.copy(alpha = 0.26f)).align(Alignment.TopCenter))
+        Row(
+            Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // 5 filing-cabinet index tabs
+            Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Top) {
                 tabs.forEachIndexed { i, pg ->
-                    val near = ((1f - abs(pos - i)).coerceIn(0f, 1f)) * shown
-                    val fg = lerp(p.ink.copy(alpha = 0.84f), p.onAccent, near)
-                    Row(Modifier.weight(1f).fillMaxHeight().tap { c.selectPage(pg) },
-                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(tabIcon(pg), null, Modifier.size(24.dp), tint = fg)
-                        Spacer(Modifier.width(9.dp))
-                        Txt(pg.label, T.label(21.sp, FontWeight.ExtraBold), fg)
-                    }
-                }
-            }
-        }
-        if (mic) {
-            // Press and hold to talk, like holding the DotKey small top key. A dot shows while the wake word listens.
-            val listening = vs.phase == VoicePhase.LISTENING
-            Box(
-                Modifier.width(56.dp).fillMaxHeight().clip(Pill).background(if (listening) p.blush else p.glass)
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown()
-                            c.micDown()
-                            waitForUpOrCancellation()
-                            c.micUp()
+                    val active = page == pg
+                    val tabH by animateDpAsState(if (active) 48.dp else 40.dp, tween(220, easing = FastOutSlowInEasing), label = "tabH")
+                    val bg by animateColorAsState(if (active) p.accent else tabMatte, tween(200), label = "tabBg")
+                    val fg by animateColorAsState(if (active) p.onAccent else p.ink.copy(alpha = 0.82f), tween(200), label = "tabFg")
+                    val codeColor by animateColorAsState(
+                        if (active) p.onAccent.copy(alpha = 0.62f) else p.accent.copy(alpha = 0.58f),
+                        tween(200),
+                        label = "tabCode",
+                    )
+                    Box(
+                        Modifier.weight(1f).height(tabH)
+                            .clip(HangingTabShape)
+                            .background(bg)
+                            .then(
+                                if (active) Modifier.background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.5f to Color.Transparent))
+                                else Modifier
+                            )
+                            .drawWithContent {
+                                drawContent()
+                                if (!active) {
+                                    val taper = size.height * 0.18f
+                                    val r = size.height * 0.18f
+                                    drawPath(hangingTabOutline(size.width, size.height, taper, r), tabBorder, style = Stroke(1.2.dp.toPx()))
+                                }
+                            }
+                            .tap { c.selectPage(pg) },
+                    ) {
+                        if (active) {
+                            // Tiny machined index notch at the top rail
+                            Box(
+                                Modifier.align(Alignment.TopCenter).padding(top = 3.dp)
+                                    .size(width = 26.dp, height = 2.5.dp).clip(Pill)
+                                    .background(p.onAccent.copy(alpha = 0.35f)),
+                            )
                         }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                MicGlyph(if (listening) p.onBlush else p.ink.copy(alpha = 0.84f), 22.dp)
-                if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(5.dp))
+                        Row(
+                            Modifier.align(Alignment.Center).padding(horizontal = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Txt("0${i + 1}", T.label(11.sp, FontWeight.ExtraBold), codeColor)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(tabIcon(pg), null, Modifier.size(20.dp), tint = fg)
+                            Spacer(Modifier.width(7.dp))
+                            Txt(pg.label, T.label(18.sp, if (active) FontWeight.ExtraBold else FontWeight.SemiBold), fg, minSize = 14.sp)
+                        }
+                    }
+                }
             }
-        }
-        // The wordmark: tap = Apps (B8), hold 2 s = Settings behind the PIN. The dot says how HA is.
-        val apps = page == Page.APPS
-        val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
-        HoldArea(2_000L, onHeld = { c.requestSettings() }, onTap = { c.selectPage(Page.APPS) },
-            modifier = Modifier.widthIn(min = 136.dp).fillMaxHeight().clip(Pill).background(if (apps) p.accent else p.glass)) {
-            Row(Modifier.align(Alignment.Center).fillMaxHeight().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                val dotColor = when (conn) {
-                    ConnState.CONNECTED -> p.ok
-                    ConnState.DEMO -> p.apple
-                    ConnState.CONNECTING, ConnState.AUTHENTICATING -> p.warn
-                    else -> p.bad
+            if (mic) {
+                val listening = vs.phase == VoicePhase.LISTENING
+                val micH by animateDpAsState(if (listening) 48.dp else 42.dp, tween(200), label = "micH")
+                Box(
+                    Modifier.width(56.dp).height(micH)
+                        .clip(HangingTabShape)
+                        .background(if (listening) p.blush else tabMatte)
+                        .drawWithContent {
+                            drawContent()
+                            if (!listening) {
+                                val taper = size.height * 0.18f
+                                val r = size.height * 0.18f
+                                drawPath(hangingTabOutline(size.width, size.height, taper, r), tabBorder, style = Stroke(1.2.dp.toPx()))
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown()
+                                c.micDown()
+                                waitForUpOrCancellation()
+                                c.micUp()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MicGlyph(if (listening) p.onBlush else p.ink.copy(alpha = 0.84f), 20.dp)
+                    if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 8.dp))
                 }
-                if (offline) {
-                    Box(Modifier.size(20.dp).clip(Pill).background(Color(0xFF161A1C)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.CloudOff, null, Modifier.size(13.dp), tint = p.bad)
+            }
+            // The BÆO HUB nameplate tab: tap = Apps, hold 2 s = Settings behind the PIN.
+            val apps = page == Page.APPS
+            val appsH by animateDpAsState(if (apps) 48.dp else 42.dp, tween(220, easing = FastOutSlowInEasing), label = "appsH")
+            val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
+            HoldArea(2_000L, onHeld = { c.requestSettings() }, onTap = { c.selectPage(Page.APPS) },
+                modifier = Modifier.widthIn(min = 194.dp).height(appsH)
+                    .clip(HangingTabShape)
+                    .background(if (apps) p.accent else tabMatte)
+                    .drawWithContent {
+                        drawContent()
+                        if (!apps) {
+                            val taper = size.height * 0.18f
+                            val r = size.height * 0.18f
+                            drawPath(hangingTabOutline(size.width, size.height, taper, r), tabBorder, style = Stroke(1.2.dp.toPx()))
+                        }
+                    }) {
+                Row(Modifier.align(Alignment.Center).fillMaxHeight().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val dotColor = when (conn) {
+                        ConnState.CONNECTED -> p.ok
+                        ConnState.DEMO -> p.apple
+                        ConnState.CONNECTING, ConnState.AUTHENTICATING -> p.warn
+                        else -> p.bad
                     }
-                } else if (apps) {
-                    // Dark backing ring keeps the sea-glass status dot >= 8.9:1 on the accent Apps pill.
-                    Box(Modifier.size(14.dp).clip(Pill).background(Color(0xFF161A1C)), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(8.dp).clip(Pill).background(dotColor))
+                    if (offline) {
+                        Box(Modifier.size(20.dp).clip(Pill).background(Color(0xFF161A1C)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.CloudOff, null, Modifier.size(13.dp), tint = p.bad)
+                        }
+                    } else if (apps) {
+                        // Dark backing ring keeps the sea-glass status dot >= 8.9:1 on the accent Apps tab.
+                        Box(Modifier.size(14.dp).clip(Pill).background(Color(0xFF161A1C)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(8.dp).clip(Pill).background(dotColor))
+                        }
+                    } else {
+                        Dot(dotColor, 8.dp)
                     }
-                } else {
-                    Dot(dotColor, 8.dp)
+                    Spacer(Modifier.width(9.dp))
+                    val wordColor = if (apps) p.onAccent else p.ink
+                    Txt("BÆO", T.wordmark(17.sp), wordColor)
+                    Spacer(Modifier.width(6.dp))
+                    Txt("HUB", T.wordmarkSuffix(17.sp), if (apps) wordColor else wordColor.copy(alpha = 0.86f))
                 }
-                Spacer(Modifier.width(9.dp))
-                Txt("BÆO", T.wordmark(20.sp), if (apps) p.onAccent else p.ink)
             }
         }
     }

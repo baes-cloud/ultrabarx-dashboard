@@ -201,14 +201,17 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
             st(E.BALCONY_DOOR, "off", "friendly_name" to "club balcony door"),
             st("cover.blinds", "open", "friendly_name" to "Blinds", "current_position" to 25), // inverted: 75% open
             st("cover.sheer_blinds", "open", "friendly_name" to "Sheer blinds", "current_position" to 100),
-            // supported_color_modes as the live lights report them (2026-12-11).
-            st("light.hue_play", "on", "friendly_name" to "Hue play", "brightness" to 153, "supported_color_modes" to listOf("color_temp", "xy"),
+            // supported_color_modes as the live lights report them.
+            st(E.LAMPS[0].light, "on", "friendly_name" to "XMAS", "brightness" to 153, "supported_color_modes" to listOf("color_temp", "xy"),
                 "color_mode" to "xy", "hs_color" to listOf(300, 100), "min_color_temp_kelvin" to 2000, "max_color_temp_kelvin" to 6535),
             st("light.art_group", "on", "friendly_name" to "Art Lights", "brightness" to 153, "supported_color_modes" to listOf("brightness")),
             st("light.tv_art_lights", "off", "friendly_name" to "TV Art lights", "supported_color_modes" to listOf("onoff")),
             st("light.neon", "on", "friendly_name" to "neon", "brightness" to 255, "supported_color_modes" to listOf("brightness")),
             st("light.couch", "off", "friendly_name" to "under couch", "supported_color_modes" to listOf("color_temp", "hs", "xy"),
                 "min_color_temp_kelvin" to 15, "max_color_temp_kelvin" to 6535),
+            st("light.downlights", "off", "friendly_name" to "Ceiling", "brightness" to 200, "supported_color_modes" to listOf("brightness")),
+            st("light.kitchen_group", "off", "friendly_name" to "Kitchen", "brightness" to 180, "supported_color_modes" to listOf("brightness")),
+            st("light.bar_spotlights", "off", "friendly_name" to "Bar", "brightness" to 160, "supported_color_modes" to listOf("brightness")),
             st(E.TV, "on", "friendly_name" to "55\" The Serif", "source" to "Google TV"),
             st(E.LOCK, "locked", "friendly_name" to "Front Door Lock"),
             st(E.AUTOMATIONS, "on", "friendly_name" to "Light automations"),

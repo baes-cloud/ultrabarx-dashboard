@@ -43,7 +43,7 @@ class LightPopupTest {
         assertEquals(64, c.lightBrightnessPct(HUE_PLAY)) // shown at once
         advanceTimeBy(300); runCurrent()
         val sent = ha.turnOns().single()
-        assertEquals("light.hue_play", sent.entityId)
+        assertEquals(E.LAMPS[0].light, sent.entityId)
         assertEquals(64, sent.data["brightness_pct"])
     }
 
@@ -95,7 +95,7 @@ class LightPopupTest {
         c.onModuleEvent(ModuleEvent.Key(cloud.baes.ultrabar.input.Module.KNOB_KEY, 0, false))
         advanceTimeBy(50); runCurrent()
         assertEquals("toggle", ha.calls.last().service)
-        assertEquals("light.hue_play", ha.calls.last().entityId)
+        assertEquals(E.LAMPS[0].light, ha.calls.last().entityId)
         assertEquals(HUE_PLAY, c.state.value.lightPopup)
 
         // Hold closes popup.

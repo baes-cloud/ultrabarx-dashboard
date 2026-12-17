@@ -14,8 +14,10 @@ import androidx.compose.material.icons.rounded.Curtains
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HdrAuto
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.Light
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.LocalBar
 import androidx.compose.material.icons.rounded.Lock
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Nightlife
+import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.RollerShades
@@ -48,11 +51,14 @@ import androidx.compose.ui.unit.dp
 @Suppress("DEPRECATION") // VolumeUp / QueueMusic: the non-AutoMirrored ones are fine on a left-to-right bar.
 object BarIcons {
     val lamp: Map<String, ImageVector> = mapOf(
-        "Bars" to Icons.Rounded.WbIridescent,
+        "XMAS" to Icons.Rounded.Park,
         "Art" to Icons.Rounded.Light,
         "TV art" to Icons.Rounded.Image,
         "Neon" to Icons.Rounded.AutoAwesome,
         "Couch" to Icons.Rounded.Weekend,
+        "Ceiling" to Icons.Rounded.Lightbulb,
+        "Kitchen" to Icons.Rounded.Kitchen,
+        "Bar" to Icons.Rounded.LocalBar,
     )
     val scene: Map<String, ImageVector> = mapOf(
         "Bae" to Icons.Rounded.Favorite,

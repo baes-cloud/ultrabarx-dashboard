@@ -76,8 +76,11 @@ val Manrope = FontFamily(
     Font(R.font.manrope_800, FontWeight.ExtraBold),
 )
 
-/** Syne only for the BÆO wordmark. */
-val Syne = FontFamily(Font(R.font.syne_800, FontWeight.ExtraBold))
+/** Syne only for the BÆOHUB wordmark (800 bold prefix + 400 thin spaced suffix). */
+val Syne = FontFamily(
+    Font(R.font.syne_400, FontWeight.Normal),
+    Font(R.font.syne_800, FontWeight.ExtraBold),
+)
 
 object T {
     private const val TNUM = "tnum"
@@ -95,7 +98,9 @@ object T {
         letterSpacing = (-0.02).em, fontFeatureSettings = TNUM, lineHeight = size,
     )
     fun headline(size: TextUnit = 18.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.02).em)
-    fun wordmark(size: TextUnit = 18.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.01).em)
+    fun wordmark(size: TextUnit = 18.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = 0.04.em)
+    /** Spaced thin suffix ("HUB") matching the Astrion BÆOSOUND / BÆOREMOTE nameplate. */
+    fun wordmarkSuffix(size: TextUnit = 18.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.26.em)
 }
 
 val LocalPalette = staticCompositionLocalOf { Night }

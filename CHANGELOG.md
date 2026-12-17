@@ -2,6 +2,14 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.4
+
+### Visual polish & Lights update
+- **Retro-tech filing-cabinet hanging tabs:** Replaces the frosted glass pill track in `TabBar` with upside-down hanging folder tabs welded to a top rail (`01`..`05` index codes, tapered shoulders, solid Sea-glass active tab dropping lower than matte slate inactive tabs, plus matching hanging Mic and `BÆO HUB` nameplate tabs).
+- **Muted mineral colour-field wallpaper:** Softened the Sea glass Night colour field (`Backdrop.kt`) to a calmer slate-graphite base with dusty sage-green on the left, subtle harbour-slate through the middle, and muted dusky rose/pink on the right, keeping full >= 4.5:1 WCAG AA contrast across all art tints.
+- **BÆO HUB wordmark:** Updated the top-right nameplate to **BÆO** `H U B` matching the Astrion remote nameplate (`Syne` ExtraBold prefix + spaced `Syne` Regular suffix).
+- **Expanded Lights page:** Replaced `Bars` with `XMAS` (Xmas + bars group) and added `Ceiling`, `Kitchen` (group), and `Bar` with dedicated Material Rounded icons.
+
 ## v1.1.3
 
 ### KnobKey reliability & VolumePopup fix

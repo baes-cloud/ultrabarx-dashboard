@@ -60,11 +60,14 @@ object E {
     // Lights
     data class Lamp(val name: String, val light: String)
     val LAMPS = listOf(
-        Lamp("Bars", "light.hue_play"),
+        Lamp("XMAS", "light.xmas_group"),
         Lamp("Art", "light.art_group"),
         Lamp("TV art", "light.tv_art_lights"),
         Lamp("Neon", "light.neon"),
         Lamp("Couch", "light.couch"),
+        Lamp("Ceiling", "light.downlights"),
+        Lamp("Kitchen", "light.kitchen_group"),
+        Lamp("Bar", "light.bar_spotlights"),
     )
     data class Scene(val name: String, val button: String)
     val SCENES = listOf(

@@ -261,7 +261,7 @@ fun BlindsPage(e: EntityMap, ui: UiState, c: Controller) {
 @Composable
 fun LightsPage(e: EntityMap, ui: UiState, c: Controller) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Gap)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             E.LAMPS.forEachIndexed { i, l ->
                 val st = e[l.light]
                 val on = st?.isOn == true
