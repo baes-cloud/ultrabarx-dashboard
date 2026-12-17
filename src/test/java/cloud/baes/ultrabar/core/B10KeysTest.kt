@@ -39,19 +39,19 @@ class B10KeysTest {
         assertEquals(BarAction.AlarmSnooze, KeyMap.map(knob, Gesture.Tap(1), open.copy(alarmRinging = true)))
     }
 
-    @Test fun holdReopensOnlyWithinTwoMinutesAndOnlyOnMedia() {
+    @Test fun holdSelectsSonosTvWhenBrowserClosed() {
         val recent = KeyContext(browserRecent = true)
-        assertEquals(BarAction.BrowserReopen, KeyMap.map(knob, Gesture.Hold, recent))
-        assertEquals(BarAction.OpenPlaylists, KeyMap.map(knob, Gesture.Hold, KeyContext()))
-        assertEquals(BarAction.BlindsHold, KeyMap.map(knob, Gesture.Hold, recent.copy(page = Page.BLINDS)))
-        assertEquals(BarAction.PlayPause, KeyMap.map(knob, Gesture.Tap(1), recent)) // only hold changes
+        assertEquals(BarAction.SonosTvUngroup, KeyMap.map(knob, Gesture.Hold, recent))
+        assertEquals(BarAction.SonosTvUngroup, KeyMap.map(knob, Gesture.Hold, KeyContext()))
+        assertEquals(BarAction.SonosTvUngroup, KeyMap.map(knob, Gesture.Hold, recent.copy(page = Page.BLINDS)))
+        assertEquals(BarAction.PlayPause, KeyMap.map(knob, Gesture.Tap(1), recent))
     }
 
     @Test fun smallTopHoldIsVoiceSearchWhileBrowsing() {
         assertEquals(BarAction.VoiceSearchStart, KeyMap.map(smallTop, Gesture.Hold, open))
         assertEquals(BarAction.VoiceStart, KeyMap.map(smallTop, Gesture.Hold, KeyContext()))
-        assertEquals(BarAction.TvOn, KeyMap.map(smallTop, Gesture.Hold, open.copy(voicePtt = false)))
-        assertEquals(BarAction.TvOn, KeyMap.map(smallTop, Gesture.Tap(1), open))
+        assertEquals(BarAction.ToggleAircon, KeyMap.map(smallTop, Gesture.Hold, open.copy(voicePtt = false)))
+        assertEquals(BarAction.ToggleAircon, KeyMap.map(smallTop, Gesture.Tap(1), open))
         assertEquals(BarAction.VoiceStop, KeyMap.map(smallTop, Gesture.HoldEnd, open.copy(voiceHeld = true)))
     }
 
@@ -98,7 +98,7 @@ class B10KeysTest {
         assertEquals(1, r.b.state.value.focus)
     }
 
-    @Test fun pushOpensDoubleGoesBackHoldClosesAndHoldReopens() = runTest {
+    @Test fun pushOpensDoubleGoesBackHoldCloses() = runTest {
         val r = rig()
         r.c.openBrowser(Level.Sets()); runCurrent()
         press(r.c)
@@ -108,10 +108,6 @@ class B10KeysTest {
         assertTrue(r.b.state.value.level is Level.Sets)
         hold(r.c)
         assertFalse(r.b.isOpen)
-        advanceTimeBy(1_000)
-        hold(r.c)
-        assertTrue(r.b.isOpen)
-        assertTrue(r.b.state.value.level is Level.Sets)
         assertEquals(null, r.c.state.value.pickIndex)
     }
 

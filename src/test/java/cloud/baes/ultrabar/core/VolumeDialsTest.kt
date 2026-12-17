@@ -195,8 +195,7 @@ class VolumeDialsTest {
         assertFalse(r.c.state.value.volumeShown)
         assertNull(r.c.state.value.volumeRoom)
         r.c.selectPage(Page.MEDIA); r.c.turn(+1)
-        r.c.onModuleEvent(ModuleEvent.Key(Module.KNOB_KEY, 0, true)); advanceTimeBy(700) // hold = Playlists
-        r.c.onModuleEvent(ModuleEvent.Key(Module.KNOB_KEY, 0, false))
+        r.c.openPlaylists()
         assertFalse(r.c.state.value.volumeShown)
     }
 

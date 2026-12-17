@@ -13,6 +13,8 @@ object E {
     // Media
     const val PLAYER = "media_player.club"
     const val VOLUME_SCRIPT = "rotary_volume" // script.rotary_volume {entity, level, delta}
+    /** script.long_music (the remotes' Music hold): stops a ringing work alarm, unjoins the other rooms, Club Sonos to TV input. */
+    const val SONOS_TV_SCRIPT = "long_music"
     const val PLAYLIST_TIMEOUT_MS = 12_000L
 
     data class Room(val name: String, val player: String, val switch: String)
@@ -42,9 +44,13 @@ object E {
 
     // Climate
     const val CLIMATE = "climate.aircon"
+    const val AIRCON_TOGGLE_SCRIPT = "long_aircon" // script.long_aircon: climate.toggle on climate.aircon
     const val BALCONY_DOOR = "binary_sensor.club_balcony_door"
     const val SETPOINT_MIN = 16.0
     const val SETPOINT_MAX = 32.0
+
+    // Disco / mirror ball
+    const val MIRROR_BALL = "fan.mirror_ball"
 
     // Blinds. cover.blinds (Sofa, blackout) reports inverted: HA position 0 = physically open.
     data class Blind(val name: String, val cover: String, val inverted: Boolean)
@@ -55,6 +61,7 @@ object E {
     val BLIND_STOPS = listOf(0, 25, 50, 75, 100) // open %
     const val BLINDS_OPEN = "button.ultrabar_blinds_open"
     const val BLINDS_CLOSE = "button.ultrabar_blinds_close"
+    const val BLINDS_TOGGLE = "button.ultrabar_blinds_toggle" // script.club_blinds_all (inverted Sofa blind toggle)
     const val BLINDS_HOLD_SCRIPT = "blinds_hold" // script.blinds_hold: start, or stop if moving
 
     // Lights
@@ -70,9 +77,9 @@ object E {
         Lamp("Bar", "light.bar_spotlights"),
     )
     data class Scene(val name: String, val button: String)
+    // Only scenes that never turn on light.downlights (scene.white removed).
     val SCENES = listOf(
         Scene("Bae", "button.ultrabar_scene_bae"),
-        Scene("White", "button.ultrabar_scene_white"),
         Scene("Tokyo", "button.ultrabar_scene_tokyo"),
         Scene("Miami", "button.ultrabar_scene_miami"),
         Scene("Santorini", "button.ultrabar_scene_santorini"),
@@ -80,6 +87,25 @@ object E {
         Scene("Night", "button.ultrabar_scene_night"),
     )
     const val LIGHTS_OFF = "button.ultrabar_lights_off"
+    /**
+     * Real lights outside the Club (Kitchen, Bedroom, Office, Bathroom; no display backlights or
+     * proxy LEDs). Checked against HA areas 2026-12-18: light.office_all covers the office dimmer,
+     * Hue lightstrip 1 and the wardrobe lights; the bathroom's 2-channel USB lights are not in
+     * light.bathroom_all, so they are listed on their own.
+     */
+    val NON_CLUB_LIGHTS = listOf(
+        "light.kitchen_group",
+        "light.kitchen_console_candles",
+        "light.kitchen_art",
+        "light.bedroom_lights",
+        "light.bedlamps",
+        "light.bedroom_led",
+        "light.bedroom_cupboard_light_ueb",
+        "light.office_all",
+        "light.bathroom_all",
+        "light.bathroom_lights",
+        "light.bathroom_lights_2",
+    )
     const val LIGHT_STEP_SCRIPT = "rotary_light_step" // script.rotary_light_step {area, step}
     const val LIGHT_AREA = "club"
 
@@ -174,7 +200,7 @@ object E {
     /** What subscribe_entities is limited to. */
     val WATCH: Set<String> by lazy {
         buildSet {
-            add(NIGHT); add(PLAYER); add(CLIMATE); add(BALCONY_DOOR); add(TV); add(LOCK)
+            add(NIGHT); add(PLAYER); add(CLIMATE); add(BALCONY_DOOR); add(MIRROR_BALL); add(TV); add(LOCK)
             add(AUTOMATIONS); add(ALARM_RINGING); add(ALARM_SNOOZE_TIMER); add(WORK_START); add(WEATHER); add(AUTO_STAY)
             add(LEAK); add(WASHER_DONE); add(DOORBELL); add(INTRUDER); add(KEEP_UNLOCKED)
             add(UNLOCK_HOLD); add(TAG_GRACE); add(LOCK_UNLOCKED_ALARM); add(FRONT_DOOR_OPEN)
@@ -182,7 +208,7 @@ object E {
             ROOMS.forEach { add(it.player); add(it.switch) }
             MIXES.forEach { add(it.button) }
             BLINDS.forEach { add(it.cover) }
-            add(BLINDS_OPEN); add(BLINDS_CLOSE)
+            add(BLINDS_OPEN); add(BLINDS_CLOSE); add(BLINDS_TOGGLE)
             LAMPS.forEach { add(it.light) }
             SCENES.forEach { add(it.button) }
             add(LIGHTS_OFF)

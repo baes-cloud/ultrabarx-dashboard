@@ -33,17 +33,18 @@ class SmokeTest {
             sc.onActivity { a ->
                 val g = a.graph
                 assertEquals(ConnState.DEMO, g.ha.connection.value) // debug defaults: offline demo house
-                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_1))
-                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_1))
+                // DotKey small bottom (KEYCODE_3) recalls the first scene and switches to Lights.
+                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_3))
+                a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_3))
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
                 idle()
-                assertEquals(Page.CLIMATE, g.controller.state.value.page)
-                // Knob push as a hold opens Playlists on Media.
+                assertEquals(Page.LIGHTS, g.controller.state.value.page)
+                // Knob push as a hold switches Sonos to TV input and ungroups.
                 a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE))
                 shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(700))
                 a.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE))
                 idle()
-                assertEquals(Page.MEDIA, g.controller.state.value.page)
-                assertEquals(0, g.controller.state.value.pickIndex)
+                assertEquals("Sonos → TV (ungrouped)", g.controller.state.value.toast)
             }
         }
     }

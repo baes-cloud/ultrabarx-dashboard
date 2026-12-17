@@ -142,7 +142,7 @@ class B1ControllerTest {
         assertEquals(mapOf("direction" to "down"), ha.last("script", "turn_on")!!.data["variables"])
         assertEquals("script.blinds_hold", ha.last("script", "turn_on")!!.entityId)
         c.onModuleEvent(ModuleEvent.Rotate(-1)); c.onModuleEvent(ModuleEvent.Rotate(+1)); advanceTimeBy(100)
-        c.down(Module.KNOB_KEY, 0); advanceTimeBy(700); c.up(Module.KNOB_KEY, 0)
+        c.blindsHold()
         assertEquals(mapOf("direction" to "up"), ha.last("script", "turn_on")!!.data["variables"]) // follows the last turn
     }
 
@@ -190,14 +190,14 @@ class B1ControllerTest {
 
     @Test fun lostKeyUpDoesNotKillTheKey() = runTest {
         val (c, ha, _) = setup()
-        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM) // scene 1
+        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(400) // scene 1 (Bae)
         c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM) // its up is lost (and the hold fires: lights off)
         advanceTimeBy(5_000)
         val before = ha.calls.size
         c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM) // a fresh press still works
-        advanceTimeBy(100)
+        advanceTimeBy(400)
         assertTrue(ha.calls.size > before)
-        assertEquals("button.ultrabar_scene_white", ha.last("button", "press")!!.entityId)
+        assertEquals("button.ultrabar_scene_tokyo", ha.last("button", "press")!!.entityId)
     }
 
     @Test fun hardwareKeysAndKnobAreLockedOutBehindSettingsAndPin() = runTest {

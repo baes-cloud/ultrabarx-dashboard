@@ -24,6 +24,13 @@ sealed interface BarAction {
     data object TvPlex : BarAction
     data object NextScene : BarAction
     data object LightsOff : BarAction
+    data object LightsOffOutsideClub : BarAction
+    data object ToggleAircon : BarAction
+    data object ToggleMirrorBall : BarAction
+    data object ToggleSheerBlinds : BarAction
+    data object ToggleSofaBlinds : BarAction
+    data object StopBlinds : BarAction
+    data object SonosTvUngroup : BarAction
     /** Push-to-talk: start on hold, stop (end of audio) on release. */
     data object VoiceStart : BarAction
     data object VoiceStop : BarAction
@@ -70,23 +77,16 @@ data class KeyContext(
 )
 
 /**
- * The bar's key map (PLAN.md), as a pure function of gesture + context.
+ * The bar's key map, as a pure function of gesture + context.
  *
- *  KnobKey push   = play/pause, double = next, triple = previous, hold = Playlists
- *                   (Blinds page: hold = script.blinds_hold). Picker open: push plays, hold closes.
- *                   Work alarm ringing: push = snooze, hold = stop.
- *  DotKey big pill     = next page, hold = Media (from another app: bring the bar back)
- *  DotKey small top    = HOLD = push-to-talk Assist (release ends it), double = Plex, tap = TV on
- *  DotKey small bottom = next scene, hold = all lights off
+ *  KnobKey push        = play/pause, double = next, triple = previous, hold = Sonos TV input + ungroup
+ *                        (Picker/LightPopup/Browser/Plex open: push acts, hold closes. Work alarm ringing: push = snooze, hold = stop.)
+ *  DotKey big pill     = tap = toggle sheer blinds, double = stop moving blinds, hold = toggle sofa blinds
+ *  DotKey small top    = tap = toggle aircon, double = toggle disco ball, hold = push-to-talk Assist (release ends it)
+ *  DotKey small bottom = tap = next scene (downlight-safe), double = non-club lights off, hold = all lights off
  *
- *  Media browser open (B10): knob push = open the focused tile (on an item page Play now, in Play in
- *  pick the room), double = back (at the root: close), hold = close, triple = nothing; turns scroll
- *  it (Controller). Knob hold on Media within 2 min of closing = reopen it. Small top hold = voice
- *  search (speech to text only) instead of Assist.
- *
- * Keys by position (Bae, 2026-12-11, from the real bar; keyCodes in [DotKeys]). Why the small
- * top hold for voice: it was the least contended gesture (before B1 it only repeated the tap,
- * TV on). With push-to-talk off in Settings, that hold is TV on again. No gesture ever
+ * Keys by position (Bae, 2026-12-11, from the real bar; keyCodes in [DotKeys]).
+ * With push-to-talk off in Settings, small top hold toggles aircon. No gesture ever
  * unlocks the door or lets anyone in.
  */
 object KeyMap {
@@ -94,7 +94,7 @@ object KeyMap {
     fun maxTaps(id: KeyId, alarmRinging: Boolean): Int = when {
         id.module == Module.KNOB_KEY && alarmRinging -> 1
         id.module == Module.KNOB_KEY -> 3
-        id.module == Module.DOT_KEY && id.key == DotKeys.SMALL_TOP -> 2
+        id.module == Module.DOT_KEY -> 2
         else -> 1
     }
 
@@ -146,29 +146,27 @@ object KeyMap {
             Gesture.Hold -> BarAction.PlexClose
             Gesture.HoldEnd -> BarAction.None
         }
-        if (g == Gesture.Hold && ctx.browserRecent && ctx.page == Page.MEDIA && !ctx.background) return BarAction.BrowserReopen
-        if (g == Gesture.Hold && ctx.plexRecent && ctx.page == Page.TV && !ctx.background) return BarAction.PlexReopen
         return when (g) {
             is Gesture.Tap -> when (g.count) {
                 1 -> BarAction.PlayPause
                 2 -> BarAction.Next
                 else -> BarAction.Previous
             }
-            Gesture.Hold -> if (ctx.page == Page.BLINDS && !ctx.background) BarAction.BlindsHold else BarAction.OpenPlaylists
+            Gesture.Hold -> BarAction.SonosTvUngroup
             Gesture.HoldEnd -> BarAction.None
         }
     }
 
     private fun dot(key: Int, g: Gesture, ctx: KeyContext): BarAction = when (key) {
         DotKeys.BIG -> when (g) {
-            is Gesture.Tap -> if (ctx.background) BarAction.Media(bringForward = true) else BarAction.NextPage
-            Gesture.Hold -> BarAction.Media(bringForward = ctx.background)
+            is Gesture.Tap -> if (g.count >= 2) BarAction.StopBlinds else BarAction.ToggleSheerBlinds
+            Gesture.Hold -> BarAction.ToggleSofaBlinds
             Gesture.HoldEnd -> BarAction.None
         }
         DotKeys.SMALL_TOP -> when (g) {
-            is Gesture.Tap -> if (g.count >= 2) BarAction.TvPlex else BarAction.TvOn
+            is Gesture.Tap -> if (g.count >= 2) BarAction.ToggleMirrorBall else BarAction.ToggleAircon
             Gesture.Hold -> when {
-                !ctx.voicePtt -> BarAction.TvOn
+                !ctx.voicePtt -> BarAction.ToggleAircon
                 ctx.browserOpen && ctx.page == Page.MEDIA && !ctx.background -> BarAction.VoiceSearchStart
                 ctx.plexOpen && ctx.page == Page.TV && !ctx.background -> BarAction.PlexVoiceSearchStart
                 else -> BarAction.VoiceStart
@@ -176,7 +174,7 @@ object KeyMap {
             Gesture.HoldEnd -> if (ctx.voiceHeld) BarAction.VoiceStop else BarAction.None
         }
         DotKeys.SMALL_BOTTOM -> when (g) {
-            is Gesture.Tap -> BarAction.NextScene
+            is Gesture.Tap -> if (g.count >= 2) BarAction.LightsOffOutsideClub else BarAction.NextScene
             Gesture.Hold -> BarAction.LightsOff
             Gesture.HoldEnd -> BarAction.None
         }

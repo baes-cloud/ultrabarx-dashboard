@@ -165,11 +165,11 @@ The 2-inch 240 × 240 AMOLED **VivoCube** runs as a companion glanceable info cu
 | Input | Action |
 | --- | --- |
 | **KnobKey turn** | Contextual to the current page: group/room volume (Media/Apps/TV), AC setpoint 16–32 °C (Climate), blind stops 0/25/50/75/100% (Blinds), dim lit lamps (Lights), dim active lamp (Light popup), scroll/letter-jump (Media & Plex browsers) |
-| **KnobKey press / ×2 / ×3** | Play-pause / Next / Previous (or open Playlists when idle; toggle lamp inside Light popup; open/play/back inside Media & Plex browsers; snooze when Work Alarm rings) |
-| **KnobKey hold** | Playlists picker (or reopen Media/Plex browser if used within 2 min); close Light popup; Blinds move/stop (`script.blinds_hold`); Stop Work Alarm |
-| **DotKey big pill** | Next page · **Hold:** jump to Media (also brings app to foreground from other apps) |
-| **DotKey small top** | TV on · **Double:** Plex · **Hold:** push-to-talk local Assist (or voice search inside Media & Plex browsers) |
-| **DotKey small bottom** | Cycle lighting scenes · **Hold:** All lights off |
+| **KnobKey press / ×2 / ×3** | Play-pause (or Playlists when idle) / Next / Previous (toggle lamp inside Light popup; open/play/back inside Media & Plex browsers; snooze when Work Alarm rings) |
+| **KnobKey hold** | Club speaker to TV input, other rooms unjoined (`script.long_music`); closes an open popup or browser; stops a ringing Work Alarm |
+| **DotKey big pill** | Toggle sheer blind · **Double:** stop any moving blind · **Hold:** toggle sofa blind (`button.ultrabar_blinds_toggle`) |
+| **DotKey small top** | Toggle aircon (`script.long_aircon`) · **Double:** toggle mirror ball · **Hold:** push-to-talk local Assist (voice search inside Media & Plex browsers; toggles aircon when push-to-talk is off) |
+| **DotKey small bottom** | Cycle lighting scenes (downlight-safe) · **Double:** lights off outside the Club · **Hold:** All lights off |
 | **SenseCube tap / ×2** | Bind `baeo.wake` (single tap: wake to Media) and `baeo.screen_off` (double tap: black screen, modules stay live) in UltraWorkSpace |
 | **BÆO wordmark** | **Tap:** Apps drawer · **Hold 2 s:** PIN-protected Settings |
 

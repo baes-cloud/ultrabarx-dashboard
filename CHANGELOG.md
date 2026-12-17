@@ -2,6 +2,23 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.1.9
+
+### Key map tidy
+- **Lights off outside the Club** now uses whole-room groups (`light.office_all`) and also catches two bathroom lights that sit outside `light.bathroom_all` in the reference house.
+- **KnobKey hold** makes one call (`script.long_music` already unjoins the other rooms); the parallel `script.ungroup_sonos` call raced it.
+- **DotKey big tap** falls back to the sheer blind's state when it reports no position, instead of always opening.
+- **Night scene dot** is harbour blue, not caramel (Sea glass has no orange or brown).
+
+## v1.1.8
+
+### New DotKey / KnobKey map
+- **DotKey small top:** tap toggles the aircon, double toggles the mirror ball, hold is push-to-talk Assist (or the aircon toggle when push-to-talk is off).
+- **DotKey small bottom:** tap cycles scenes (White removed so no scene turns on the downlights), double turns off the lights outside the Club, hold turns everything off.
+- **DotKey big pill:** tap toggles the sheer blind, double stops any moving blind, hold toggles the sofa blind.
+- **KnobKey:** press / double / triple stay play-pause / next / previous; hold switches the Club speaker to the TV input and ungroups.
+- Every DotKey now waits for a possible double tap (350 ms). Contextual holds still close an open popup or browser and stop a ringing work alarm.
+
 ## v1.1.7
 
 ### Streaming volume control & draggable zone arcs

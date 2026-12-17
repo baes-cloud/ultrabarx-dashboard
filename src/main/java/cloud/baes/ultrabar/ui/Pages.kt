@@ -340,7 +340,7 @@ private fun sceneDotColor(name: String, fallback: Color): Color = when (name.low
     "miami" -> Color(0xFF2EC4B6)
     "santorini" -> Color(0xFF4B89F0)
     "soho" -> Color(0xFFD9415A)
-    "night" -> Color(0xFFD9A74A)
+    "night" -> Color(0xFF8FB3C2) // Night harbour (was caramel #D9A74A: no orange/brown in Sea glass)
     else -> fallback
 }
 

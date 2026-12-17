@@ -283,6 +283,13 @@ class Controller(
             BarAction.TvPlex -> tvPress(E.TV_PLEX, "Plex")
             BarAction.NextScene -> nextScene()
             BarAction.LightsOff -> lightsOff()
+            BarAction.LightsOffOutsideClub -> lightsOffOutsideClub()
+            BarAction.ToggleAircon -> toggleAircon()
+            BarAction.ToggleMirrorBall -> toggleMirrorBall()
+            BarAction.ToggleSheerBlinds -> toggleSheerBlinds()
+            BarAction.ToggleSofaBlinds -> toggleSofaBlinds()
+            BarAction.StopBlinds -> stopBlinds()
+            BarAction.SonosTvUngroup -> sonosTvUngroup()
             BarAction.VoiceStart -> voiceStart(id, background)
             BarAction.VoiceStop -> voiceStop()
             BarAction.BrowserPush -> browser?.push()
@@ -706,6 +713,28 @@ class Controller(
     fun setHvac(mode: String) { touch(); call("climate", "set_hvac_mode", E.CLIMATE, "Aircon mode", "hvac_mode" to mode) }
     fun setFan(mode: String) { touch(); call("climate", "set_fan_mode", E.CLIMATE, "Fan", "fan_mode" to mode) }
 
+    fun toggleAircon() {
+        touch()
+        val isOn = ents[E.CLIMATE]?.state?.let { it != "off" && it != "unavailable" && it != "unknown" } == true
+        call("script", E.AIRCON_TOGGLE_SCRIPT, null, "Aircon")
+        toast(if (isOn) "Aircon off" else "Aircon on")
+    }
+
+    fun toggleMirrorBall() {
+        touch()
+        val isOn = ents[E.MIRROR_BALL]?.isOn == true
+        call("fan", "toggle", E.MIRROR_BALL, "Disco ball")
+        toast(if (isOn) "Disco ball off" else "Disco ball on")
+    }
+
+    fun sonosTvUngroup() {
+        touch()
+        // long_music already unjoins every other room before switching to TV; a second,
+        // parallel script.ungroup_sonos only raced it.
+        call("script", E.SONOS_TV_SCRIPT, null, "TV audio")
+        toast("Sonos → TV (ungrouped)")
+    }
+
     // Blinds --------------------------------------------------------------------------------
 
     private val blindSentAt = HashMap<Int, Long>()
@@ -774,6 +803,35 @@ class Controller(
         val dir = blindsDirection()
         call("script", "turn_on", "script.${E.BLINDS_HOLD_SCRIPT}", "Blinds", "variables" to mapOf("direction" to dir))
         toast(if (dir == "up") "Blinds up (hold again to stop)" else "Blinds down (hold again to stop)")
+    }
+
+    fun toggleSheerBlinds() {
+        touch()
+        // No position (cover unavailable or restarting): fall back to its state, never guess "shut".
+        val open = blindOpenPct(1)?.let { it >= 50 } ?: (ents[E.BLINDS[1].cover]?.state in setOf("open", "opening"))
+        call("cover", if (open) "close_cover" else "open_cover", E.BLINDS[1].cover, "Sheer blinds")
+        _state.update { it.copy(blindTargets = it.blindTargets + (1 to if (open) 0 else 100)) }
+        toast(if (open) "Closing sheer blinds" else "Opening sheer blinds")
+    }
+
+    fun toggleSofaBlinds() {
+        touch()
+        val open = (blindOpenPct(0) ?: 0) >= 50
+        pressButton(E.BLINDS_TOGGLE, "Sofa blinds")
+        _state.update { it.copy(blindTargets = it.blindTargets + (0 to if (open) 0 else 100)) }
+        toast(if (open) "Closing sofa blinds" else "Opening sofa blinds")
+    }
+
+    fun stopBlinds() {
+        touch()
+        val moving = E.BLINDS.filter { b ->
+            val st = ents[b.cover]?.state
+            st == "opening" || st == "closing"
+        }
+        val targets = if (moving.isNotEmpty()) moving else E.BLINDS
+        targets.forEach { b -> call("cover", "stop_cover", b.cover, "Stop ${b.name}") }
+        _state.update { it.copy(blindTargets = emptyMap()) }
+        toast("Blinds stopped")
     }
 
     // Lights --------------------------------------------------------------------------------
@@ -882,6 +940,12 @@ class Controller(
     }
 
     fun lightsOff() { pressButton(E.LIGHTS_OFF, "Lights off"); toast("All lights off") }
+
+    fun lightsOffOutsideClub() {
+        touch()
+        call("light", "turn_off", null, "Lights off outside club", "entity_id" to E.NON_CLUB_LIGHTS)
+        toast("Lights off outside club")
+    }
 
     // TV ------------------------------------------------------------------------------------
 

@@ -18,9 +18,9 @@ class KeyMapTest {
         assertEquals(BarAction.PlayPause, KeyMap.map(knob, tap, ctx))
         assertEquals(BarAction.Next, KeyMap.map(knob, Gesture.Tap(2), ctx))
         assertEquals(BarAction.Previous, KeyMap.map(knob, Gesture.Tap(3), ctx))
-        assertEquals(BarAction.OpenPlaylists, KeyMap.map(knob, Gesture.Hold, ctx))
-        assertEquals(BarAction.BlindsHold, KeyMap.map(knob, Gesture.Hold, ctx.copy(page = Page.BLINDS)))
-        assertEquals(BarAction.OpenPlaylists, KeyMap.map(knob, Gesture.Hold, ctx.copy(page = Page.BLINDS, background = true)))
+        assertEquals(BarAction.SonosTvUngroup, KeyMap.map(knob, Gesture.Hold, ctx))
+        assertEquals(BarAction.SonosTvUngroup, KeyMap.map(knob, Gesture.Hold, ctx.copy(page = Page.BLINDS)))
+        assertEquals(BarAction.SonosTvUngroup, KeyMap.map(knob, Gesture.Hold, ctx.copy(page = Page.BLINDS, background = true)))
         assertEquals(BarAction.None, KeyMap.map(knob, Gesture.HoldEnd, ctx))
     }
 
@@ -40,33 +40,35 @@ class KeyMapTest {
         assertEquals(0, DotKeys.BIG); assertEquals(1, DotKeys.SMALL_BOTTOM); assertEquals(2, DotKeys.SMALL_TOP)
     }
 
-    @Test fun bigPillIsPages() {
-        assertEquals(BarAction.NextPage, KeyMap.map(dot(0), tap, ctx))
-        assertEquals(BarAction.Media(false), KeyMap.map(dot(0), Gesture.Hold, ctx))
-        assertEquals(BarAction.Media(true), KeyMap.map(dot(0), tap, ctx.copy(background = true)))
-        assertEquals(BarAction.Media(true), KeyMap.map(dot(0), Gesture.Hold, ctx.copy(background = true)))
+    @Test fun bigPillIsBlinds() {
+        val big = dot(DotKeys.BIG)
+        assertEquals(BarAction.ToggleSheerBlinds, KeyMap.map(big, tap, ctx))
+        assertEquals(BarAction.StopBlinds, KeyMap.map(big, Gesture.Tap(2), ctx))
+        assertEquals(BarAction.ToggleSofaBlinds, KeyMap.map(big, Gesture.Hold, ctx))
+        assertEquals(BarAction.ToggleSheerBlinds, KeyMap.map(big, tap, ctx.copy(background = true)))
+        assertEquals(2, KeyMap.maxTaps(big, false))
     }
 
-    @Test fun smallTopHoldIsPushToTalkDoubleIsPlex() {
+    @Test fun smallTopIsAirconDiscoBallAndVoice() {
         val top = dot(DotKeys.SMALL_TOP)
-        assertEquals(BarAction.TvOn, KeyMap.map(top, tap, ctx))
-        assertEquals(BarAction.TvPlex, KeyMap.map(top, Gesture.Tap(2), ctx))
+        assertEquals(BarAction.ToggleAircon, KeyMap.map(top, tap, ctx))
+        assertEquals(BarAction.ToggleMirrorBall, KeyMap.map(top, Gesture.Tap(2), ctx))
         assertEquals(BarAction.VoiceStart, KeyMap.map(top, Gesture.Hold, ctx))
         assertEquals(BarAction.VoiceStop, KeyMap.map(top, Gesture.HoldEnd, ctx.copy(voiceHeld = true)))
         assertEquals(BarAction.None, KeyMap.map(top, Gesture.HoldEnd, ctx))
         assertEquals(2, KeyMap.maxTaps(top, false))
     }
 
-    @Test fun pushToTalkOffGivesTheSmallTopHoldBackToTv() {
-        assertEquals(BarAction.TvOn, KeyMap.map(dot(DotKeys.SMALL_TOP), Gesture.Hold, ctx.copy(voicePtt = false)))
+    @Test fun pushToTalkOffGivesTheSmallTopHoldBackToAircon() {
+        assertEquals(BarAction.ToggleAircon, KeyMap.map(dot(DotKeys.SMALL_TOP), Gesture.Hold, ctx.copy(voicePtt = false)))
     }
 
-    @Test fun smallBottomIsScenes() {
+    @Test fun smallBottomIsScenesAndLightsOff() {
         val bottom = dot(DotKeys.SMALL_BOTTOM)
         assertEquals(BarAction.NextScene, KeyMap.map(bottom, tap, ctx))
+        assertEquals(BarAction.LightsOffOutsideClub, KeyMap.map(bottom, Gesture.Tap(2), ctx))
         assertEquals(BarAction.LightsOff, KeyMap.map(bottom, Gesture.Hold, ctx))
-        // Single only, so a scene fires at once rather than waiting out a double.
-        assertEquals(1, KeyMap.maxTaps(bottom, false))
+        assertEquals(2, KeyMap.maxTaps(bottom, false))
     }
 
     @Test fun noGestureMapsToAnUnlockOrLetIn() {

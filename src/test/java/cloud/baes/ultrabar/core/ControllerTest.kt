@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,13 +54,32 @@ class ControllerTest {
         assertTrue(c.state.value.screenOff)
     }
 
-    @Test fun bigPillCyclesPagesAndHoldGoesToMedia() = runTest {
-        val (c, _) = setup()
-        c.tap(Module.DOT_KEY, 0); assertEquals(Page.CLIMATE, c.state.value.page)
-        c.tap(Module.DOT_KEY, 0); assertEquals(Page.BLINDS, c.state.value.page)
-        c.onModuleEvent(ModuleEvent.Key(Module.DOT_KEY, 0, true)); advanceTimeBy(700)
-        c.onModuleEvent(ModuleEvent.Key(Module.DOT_KEY, 0, false))
-        assertEquals(Page.MEDIA, c.state.value.page)
+    @Test fun dotKeyAndKnobHoldActions() = runTest {
+        val (c, ha) = setup()
+        // Big pill: tap = toggle sheer blinds, double = stop blinds, hold = toggle sofa blinds
+        c.tap(Module.DOT_KEY, DotKeys.BIG); advanceTimeBy(400)
+        assertEquals("cover.sheer_blinds", ha.last("cover", "open_cover")?.entityId ?: ha.last("cover", "close_cover")?.entityId)
+        c.tap(Module.DOT_KEY, DotKeys.BIG); advanceTimeBy(50); c.tap(Module.DOT_KEY, DotKeys.BIG); advanceTimeBy(400)
+        assertNotNull(ha.last("cover", "stop_cover"))
+        c.onModuleEvent(ModuleEvent.Key(Module.DOT_KEY, DotKeys.BIG, true)); advanceTimeBy(700)
+        c.onModuleEvent(ModuleEvent.Key(Module.DOT_KEY, DotKeys.BIG, false))
+        assertEquals(E.BLINDS_TOGGLE, ha.last("button", "press")?.entityId)
+
+        // Small top: tap = toggle aircon, double = toggle disco ball
+        c.tap(Module.DOT_KEY, DotKeys.SMALL_TOP); advanceTimeBy(400)
+        assertNotNull(ha.last("script", E.AIRCON_TOGGLE_SCRIPT))
+        c.tap(Module.DOT_KEY, DotKeys.SMALL_TOP); advanceTimeBy(50); c.tap(Module.DOT_KEY, DotKeys.SMALL_TOP); advanceTimeBy(400)
+        assertEquals(E.MIRROR_BALL, ha.last("fan", "toggle")?.entityId)
+
+        // Small bottom: double = non-club lights off
+        c.tap(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(50); c.tap(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(400)
+        assertEquals(E.NON_CLUB_LIGHTS, ha.last("light", "turn_off")?.data?.get("entity_id"))
+
+        // KnobKey hold: Sonos TV input + ungroup
+        c.onModuleEvent(ModuleEvent.Key(Module.KNOB_KEY, 0, true)); advanceTimeBy(700)
+        c.onModuleEvent(ModuleEvent.Key(Module.KNOB_KEY, 0, false))
+        assertNotNull(ha.last("script", E.SONOS_TV_SCRIPT))
+        assertNull(ha.last("script", "ungroup_sonos")) // long_music does the unjoin itself
     }
 
     @Test fun knobOnMediaSendsGroupVolumeThroughRotaryVolume() = runTest {
@@ -125,15 +145,13 @@ class ControllerTest {
         assertEquals(E.ALARM_STOP, ha.last("button", "press")!!.entityId)
     }
 
-    @Test fun dotKeysTvAndScenes() = runTest {
+    @Test fun dotKeysScenesAndLights() = runTest {
         val (c, ha) = setup()
-        c.tap(Module.DOT_KEY, DotKeys.SMALL_TOP); advanceTimeBy(400)
-        assertEquals(E.TV_ON, ha.last("button", "press")!!.entityId)
-        c.tap(Module.DOT_KEY, DotKeys.SMALL_TOP); advanceTimeBy(100); c.tap(Module.DOT_KEY, DotKeys.SMALL_TOP)
-        assertEquals(E.TV_PLEX, ha.last("button", "press")!!.entityId)
-        c.tap(Module.DOT_KEY, DotKeys.SMALL_BOTTOM)
+        c.tap(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(400)
         assertEquals("button.ultrabar_scene_bae", ha.last("button", "press")!!.entityId)
         assertEquals(Page.LIGHTS, c.state.value.page)
+        c.tap(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(400)
+        assertEquals("button.ultrabar_scene_tokyo", ha.last("button", "press")!!.entityId) // White removed
         c.onModuleEvent(ModuleEvent.Key(Module.DOT_KEY, DotKeys.SMALL_BOTTOM, true)); advanceTimeBy(700)
         c.onModuleEvent(ModuleEvent.Key(Module.DOT_KEY, DotKeys.SMALL_BOTTOM, false))
         assertEquals(E.LIGHTS_OFF, ha.last("button", "press")!!.entityId)
@@ -156,10 +174,9 @@ class ControllerTest {
         assertTrue(ha.calls.any { it.domain == "lock" && it.service == "unlock" })
     }
 
-    @Test fun knobHoldOpensPlaylistsTurnPicksPressPlays() = runTest {
+    @Test fun playlistsPickerTurnPicksPressPlays() = runTest {
         val (c, ha) = setup()
-        c.onModuleEvent(ModuleEvent.Key(Module.KNOB_KEY, 0, true)); advanceTimeBy(700)
-        c.onModuleEvent(ModuleEvent.Key(Module.KNOB_KEY, 0, false))
+        c.openPlaylists()
         assertEquals(0, c.state.value.pickIndex)
         c.onModuleEvent(ModuleEvent.Rotate(+1)); c.onModuleEvent(ModuleEvent.Rotate(+1))
         assertEquals(2, c.state.value.pickIndex)

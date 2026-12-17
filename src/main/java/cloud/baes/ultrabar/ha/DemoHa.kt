@@ -229,8 +229,9 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
             st(E.DOORBELL_CAMERA, "idle", "friendly_name" to "Comelit intercom Entrance"),
             st(E.FRONT_DOOR_CAMERA, "idle", "friendly_name" to "BLE Proxy S3 Cam Front Door"),
             st(E.LET_IN_SCRIPT, "off", "friendly_name" to "Intercom let in"),
+            st(E.MIRROR_BALL, "off", "friendly_name" to "Mirror ball"),
         ) + (E.MIXES.map { it.button } + E.SCENES.map { it.button } + E.TV_ACTIONS.map { it.button } +
-            listOf(E.BLINDS_OPEN, E.BLINDS_CLOSE, E.LIGHTS_OFF, E.LOCK_BUTTON, E.ALARM_SNOOZE, E.ALARM_STOP) +
+            listOf(E.BLINDS_OPEN, E.BLINDS_CLOSE, E.BLINDS_TOGGLE, E.LIGHTS_OFF, E.LOCK_BUTTON, E.ALARM_SNOOZE, E.ALARM_STOP) +
             E.ROOMS.map { it.switch } + E.AUTOMATIONS_SWITCH).associateWith { EntityState(it, "unknown") }
     }
 }
