@@ -105,9 +105,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Layout 2A (mockups/options.html): full-width tabs on top, the page in the left two-thirds,
- * now playing pinned in the right third. The Apps tab is our own tile page (layout 2C).
- * Overlays on the page area, most important first: work alarm, voice, alert card, volume dials.
+ * v1.2.0 layout (Bae, 2026-12-18): one tab row (Media, Climate, Lights, TV) over the left
+ * two-thirds, and above the now-playing column the BÆOHUB wordmark (tap = Apps, hold 2 s =
+ * Settings) with the voice button. Now playing only shows on Media; Climate (with the blinds),
+ * Lights and TV use the full width. Colours follow binary_sensor.baeo_night (Sea glass Day /
+ * Night) unless Settings pins Night. A swipe in from the left edge is "back" ([Controller.back]).
+ * Overlays on the page area, most important first: work alarm, voice, alert card, volume dials,
+ * light popup.
  */
 @Composable
 fun BarScreen(
@@ -129,87 +133,95 @@ fun BarScreen(
     var now by remember { mutableLongStateOf(fixedNowMs ?: System.currentTimeMillis()) }
     LaunchedEffect(fixedNowMs) { if (fixedNowMs == null) while (true) { delay(5_000); now = System.currentTimeMillis() } }
     val voiceShown = vs.phase != VoicePhase.IDLE && !vs.armed && !vs.sttOnly
+    c.voiceShownForBack = voiceShown
 
-    // Dark only (Bae, 2026-12-11): always Sea glass Night. binary_sensor.baeo_night still
-    // drives the screensaver delay and the backlight dimming, just not the colours.
-    BarTheme(Night) {
+    BarTheme(paletteFor(ents[E.NIGHT]?.isOn == true, settings.nightOnly)) {
         val p = LocalPalette.current
-        // B12: the colour field behind everything, tinted by the art playing (Backdrop). Crossfades
-        // when the tint changes; drawn in the draw phase only, so a fade recomposes nothing.
         val art = rememberArt(playerArtPath(E.shownPlayer(ents)), ha)
-        val field = remember(art?.tint) { Backdrop.bitmap(art?.tint ?: Backdrop.DEFAULT_TINT) }
-        val holder = remember { BackdropHolder().also { it.image = field } }
-        var prevField by remember { mutableStateOf<ImageBitmap?>(null) }
-        val fade = remember { Animatable(1f) }
-        LaunchedEffect(field) {
-            val old = holder.image
-            holder.image = field
-            if (old != null && old !== field) {
-                prevField = old
-                fade.snapTo(0f); fade.animateTo(1f, tween(900)); prevField = null
-            }
-        }
         val dark = ui.screensaver && !alarm
-        CompositionLocalProvider(LocalBackdrop provides holder) {
+        val bgColor by animateColorAsState(p.bg, tween(600), label = "bg")
+        val edgeStart = with(androidx.compose.ui.platform.LocalDensity.current) { Controller.EDGE_START_DP.dp.toPx() }
+        val edgeTravel = with(androidx.compose.ui.platform.LocalDensity.current) { Controller.EDGE_TRAVEL_DP.dp.toPx() }
         Box(
             Modifier.fillMaxSize()
-                .onSizeChanged { holder.rootSize = it }
                 .drawBehind {
-                    val sz = IntSize(size.width.toInt(), size.height.toInt())
-                    if (ui.screenOff) { drawRect(Color.Black); return@drawBehind }
-                    if (dark) { drawRect(Color(0xFF080A0C)); return@drawBehind }
-                    prevField?.let { drawField(it, IntOffset.Zero, sz) }
-                    holder.image?.let { drawField(it, IntOffset.Zero, sz, alpha = if (prevField != null) fade.value else 1f) }
+                    when {
+                        ui.screenOff -> drawRect(Color.Black)
+                        dark -> drawRect(Color(0xFF080A0C))
+                        else -> drawRect(bgColor)
+                    }
                 }
                 // Every touch restarts the screensaver clock (seen, not consumed).
                 // While the screensaver shows, its own full-screen catcher takes the touch instead.
                 .pointerInput(ui.screensaver) {
                     if (!ui.screensaver) awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); c.touch() }
                 }
-                .padding(horizontal = if (dark || ui.screenOff) 0.dp else 10.dp, vertical = if (dark || ui.screenOff) 0.dp else 6.dp),
+                // Left-edge swipe = back. Watched on the Initial pass so a slider or row under the
+                // finger can't swallow it; only once it has travelled far enough is it consumed.
+                .pointerInput(ui.screensaver, ui.screenOff) {
+                    if (ui.screensaver || ui.screenOff) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (down.position.x > edgeStart) return@awaitEachGesture
+                        var fired = false
+                        while (true) {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            val dx = ch.position.x - down.position.x
+                            val dy = abs(ch.position.y - down.position.y)
+                            if (fired) { ch.consume(); continue }
+                            if (dx > edgeTravel && dx > dy * 1.5f) { fired = true; ch.consume(); c.back() }
+                        }
+                    }
+                }
+                .padding(horizontal = if (dark || ui.screenOff) 0.dp else 10.dp, vertical = if (dark || ui.screenOff) 0.dp else 8.dp),
         ) {
             if (ui.screenOff && !alarm) {
                 ScreenOff(c)
             } else if (ui.screensaver && !alarm) {
-                Screensaver(ents, ui, c, ha, now)
+                BarTheme(Night) { Screensaver(ents, ui, c, ha, now) }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    TabBar(ui.page, ents, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(52.dp))
-                    Spacer(Modifier.height(6.dp))
+                    TopBar(ui.page, ents, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(48.dp))
+                    Spacer(Modifier.height(8.dp))
+                    val withPlayer = ui.page == Page.MEDIA
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(2f).fillMaxHeight()) {
                             Box(Modifier.fillMaxSize()) {
                                 when (ui.page) {
                                     Page.MEDIA -> MediaPage(ents, ui, c)
-                                    Page.CLIMATE -> ClimatePage(ents, ui, c)
-                                    Page.BLINDS -> BlindsPage(ents, ui, c)
+                                    Page.CLIMATE, Page.BLINDS -> ClimatePage(ents, ui, c)
                                     Page.LIGHTS -> LightsPage(ents, ui, c)
                                     Page.TV -> TvPage(ents, ui, c, settings)
-                                    Page.APPS -> AppsPage(ents, settings.apps, apps, c)
+                                    Page.APPS -> AppsPage(ents, settings.apps, apps, c, dayMode = !settings.nightOnly) { on -> onSaveSettings(settings.copy(nightOnly = !on)) }
                                 }
                             }
+                            // Overlays sit on the page ground, so nothing under them peeks round their corners.
+                            val ov = Modifier.fillMaxSize().background(p.bg)
                             val urgentAlert = ui.alerts.firstOrNull { it.severity != Severity.INFO }
                             val infoAlert = ui.alerts.firstOrNull { it.severity == Severity.INFO }
                             when {
-                                alarm -> AlarmPopup(ents, c, now, Modifier.fillMaxSize())
-                                voiceShown -> VoiceCard(vs, c, Modifier.fillMaxSize())
-                                urgentAlert != null -> AlertCard(urgentAlert, ui.alerts.size - 1, c, ha, now, Modifier.fillMaxSize())
+                                alarm -> AlarmPopup(ents, c, now, ov)
+                                voiceShown -> VoiceCard(vs, c, ov)
+                                urgentAlert != null -> AlertCard(urgentAlert, ui.alerts.size - 1, c, ha, now, ov)
                                 // Volume dials: below alarm, voice and urgent alerts, above passive info alerts (e.g. laundry).
                                 ui.volumeShown && ui.pickIndex == null && (ui.page == Page.MEDIA ||
                                     (ui.page == Page.TV && settings.tvVolumeTarget == cloud.baes.ultrabar.core.TvVolumeTarget.SONOS_CLUB)) ->
-                                    VolumePopup(ents, ui, c, Modifier.fillMaxSize())
-                                ui.lightPopup != null && ui.page == Page.LIGHTS -> LightPopup(ui.lightPopup!!, ents, ui, c, Modifier.fillMaxSize())
-                                infoAlert != null -> AlertCard(infoAlert, ui.alerts.size - 1, c, ha, now, Modifier.fillMaxSize())
+                                    VolumePopup(ents, ui, c, ov)
+                                ui.lightPopup != null && ui.page == Page.LIGHTS -> LightPopup(ui.lightPopup!!, ents, ui, c, ov)
+                                infoAlert != null -> AlertCard(infoAlert, ui.alerts.size - 1, c, ha, now, ov)
                             }
                             ui.toast?.let { Toast(it, Modifier.align(Alignment.TopCenter).padding(top = 6.dp)) }
                         }
-                        NowPlaying(ents, ui, c, ha, Modifier.weight(1f).fillMaxHeight(), art = art)
+                        if (withPlayer) NowPlaying(ents, ui, c, ha, Modifier.weight(1f).fillMaxHeight(), art = art)
                     }
                 }
             }
         }
-        ui.pin?.let { PinPad(it, c) }
-        if (ui.settingsOpen) SettingsScreen(settings, conn, statusLines, onSave = onSaveSettings, onClose = { c.openSettings(false) }, extras = settingsExtras)
+        ui.pin?.let { BarTheme(Night) { PinPad(it, c) } }
+        if (ui.settingsOpen) BarTheme(Night) {
+            SettingsScreen(settings, conn, statusLines, onSave = onSaveSettings, onClose = { c.openSettings(false) }, extras = settingsExtras)
         }
     }
 }
@@ -219,186 +231,137 @@ private val Pill = RoundedCornerShape(50)
 /** The tab icons: the same Material Rounded set as the tiles. */
 private fun tabIcon(pg: Page): androidx.compose.ui.graphics.vector.ImageVector = when (pg) {
     Page.MEDIA -> Icons.Rounded.GraphicEq
-    Page.CLIMATE -> Icons.Rounded.Thermostat
-    Page.BLINDS -> Icons.Rounded.Blinds
+    Page.CLIMATE, Page.BLINDS -> Icons.Rounded.Thermostat
     Page.LIGHTS -> Icons.Rounded.Lightbulb
     Page.TV -> Icons.Rounded.Tv
     Page.APPS -> Icons.Rounded.Apps
 }
 
+/** The four tabs, in the order the DotKey big pill steps through them. */
+private val TABS = listOf(Page.MEDIA, Page.CLIMATE, Page.LIGHTS, Page.TV)
+
 /**
- * Unified BÆO header tab row, grid-locked 2:1 to the page / NowPlaying split:
- * - Left 2/3: 4 spacious home tabs (Climate, Blinds, Lights, TV) over a delicate 1 dp baseline
- *   hairline, with a sliding top-lit Sea-glass pill and live Lights/Climate micro-badges.
- * - Right 1/3 (directly above Now Playing): the Media tab on the left, followed by a larger
- *   44 dp circular Mic button, a crisp vertical `|` divider (replacing the green dot), and the
- *   wide-tracked "B Æ O  H U B" nameplate.
+ * The top row, split 2:1 like the page and now playing below it:
+ *  - left: the four tabs as one Astrion segmented control (recessed track, the open tab filled
+ *    `selected`), with live badges: lights on (yellow) and the aircon setpoint;
+ *  - right, over the player: the BÆOHUB wordmark (Astrion's baeoWordmark, Syne 700 + 400,
+ *    0.318 em) and the push-to-talk voice button. Tap the wordmark for the Apps page, hold it
+ *    2 s for Settings. A rose dot before it means HA is offline.
  */
 @Composable
-private fun TabBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, mic: Boolean, vs: VoiceState, modifier: Modifier) {
+private fun TopBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, mic: Boolean, vs: VoiceState, modifier: Modifier) {
     val p = LocalPalette.current
-    val leftTabs = listOf(Page.CLIMATE, Page.BLINDS, Page.LIGHTS, Page.TV)
-    val idx = leftTabs.indexOf(page)
+    val idx = TABS.indexOfFirst { it == page || (it == Page.CLIMATE && page == Page.BLINDS) }
     var last by remember { mutableIntStateOf(0) }
     if (idx >= 0) last = idx
-    val pos by animateFloatAsState(last.toFloat(), tween(300, easing = FastOutSlowInEasing), label = "tab")
-    val shown by animateFloatAsState(if (idx >= 0) 1f else 0f, tween(220), label = "tabShown")
-    val mediaActive by animateFloatAsState(if (page == Page.MEDIA) 1f else 0f, tween(220), label = "mediaTab")
+    val pos by animateFloatAsState(last.toFloat(), tween(220, easing = FastOutSlowInEasing), label = "tab")
+    val shown by animateFloatAsState(if (idx >= 0) 1f else 0f, tween(150), label = "tabShown")
     val litCount = remember(ents) { E.LAMPS.count { ents[it.light]?.isOn == true } }
     val hvacOn = ents[E.CLIMATE]?.state.let { it != null && it != "off" && it != "unavailable" }
     val hvacTemp = ents[E.CLIMATE]?.attrDouble("temperature")?.toInt()
-    val pillBrush = Brush.verticalGradient(0f to Color(0xFF9ACBC3), 1f to Color(0xFF80B2AA))
+    val track = if (p.night) Color(0xFF181C1F) else p.raised
 
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Left 2/3: 4 home tabs spaced out cleanly over the page content
-        BoxWithConstraints(Modifier.weight(2f).fillMaxHeight()) {
-            val slot = maxWidth / leftTabs.size
-            // Delicate 1 dp baseline hairline
+        BoxWithConstraints(Modifier.weight(2f).fillMaxHeight().clip(Round12).background(track).padding(4.dp)) {
+            val slot = maxWidth / TABS.size
             Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp)
-                    .background(Color.White.copy(alpha = 0.11f)),
-            )
-            // Sliding top-lit Sea-glass mint pill
-            Box(
-                Modifier.align(Alignment.CenterStart)
-                    .padding(bottom = 3.dp)
-                    .offset { IntOffset((slot * pos + 10.dp).roundToPx(), 0) }
-                    .width(slot - 20.dp).height(42.dp)
+                Modifier.offset { IntOffset((slot * pos).roundToPx(), 0) }
+                    .width(slot).fillMaxHeight()
                     .graphicsLayer { alpha = shown }
-                    .clip(Pill)
-                    .background(pillBrush),
+                    .clip(Round10).background(p.selected),
             )
-            // Tab labels + icons + live micro-badges
-            Row(Modifier.fillMaxSize().padding(bottom = 3.dp)) {
-                leftTabs.forEachIndexed { i, pg ->
+            Row(Modifier.fillMaxSize()) {
+                TABS.forEachIndexed { i, pg ->
                     val near = ((1f - abs(pos - i)).coerceIn(0f, 1f)) * shown
                     val active = near > 0.5f
-                    val labelColor = lerp(p.ink.copy(alpha = 0.78f), p.onAccent, near)
-                    val iconColor = lerp(p.ink.copy(alpha = 0.68f), p.onAccent, near)
+                    val fg = lerp(p.ink, p.onSelected, near)
+                    val ic = lerp(p.mute, p.onSelected, near)
                     Row(
                         Modifier.weight(1f).fillMaxHeight().tap { c.selectPage(pg) },
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(tabIcon(pg), null, Modifier.size(21.dp), tint = iconColor)
+                        Icon(tabIcon(pg), null, Modifier.size(20.dp), tint = ic)
                         Spacer(Modifier.width(8.dp))
-                        Txt(pg.label, T.label(18.sp, if (active) FontWeight.ExtraBold else FontWeight.SemiBold), labelColor, minSize = 14.sp)
-                        when (pg) {
-                            Page.LIGHTS -> if (litCount > 0) {
+                        Txt(pg.label, T.label(17.sp, if (active) FontWeight.ExtraBold else FontWeight.SemiBold), fg, minSize = 13.sp)
+                        when {
+                            pg == Page.LIGHTS && litCount > 0 -> {
                                 Spacer(Modifier.width(8.dp))
                                 Box(
-                                    Modifier.height(23.dp).widthIn(min = 23.dp).clip(Pill)
-                                        .background(if (active) Color(0xFF161E1D) else p.lightOn)
-                                        .padding(horizontal = 6.dp),
+                                    Modifier.height(22.dp).widthIn(min = 22.dp).clip(Pill).background(p.lightOn).padding(horizontal = 6.dp),
                                     contentAlignment = Alignment.Center,
-                                ) {
-                                    Txt("$litCount", T.reading(13.sp), if (active) p.lightOn else p.onLightOn)
-                                }
+                                ) { Txt("$litCount", T.reading(13.sp), p.onLightOn) }
                             }
-                            Page.CLIMATE -> if (hvacOn && hvacTemp != null) {
-                                Spacer(Modifier.width(7.dp))
+                            pg == Page.CLIMATE && hvacOn && hvacTemp != null -> {
+                                Spacer(Modifier.width(8.dp))
                                 Box(
-                                    Modifier.height(23.dp).clip(Pill)
-                                        .background(if (active) Color(0x2612201E) else p.raised)
-                                        .padding(horizontal = 7.dp),
+                                    Modifier.height(22.dp).clip(Pill).background(if (active) p.onSelected.copy(alpha = 0.18f) else p.surface).padding(horizontal = 7.dp),
                                     contentAlignment = Alignment.Center,
-                                ) {
-                                    Txt("${hvacTemp}°", T.reading(12.sp), if (active) p.onAccent else p.ink)
-                                }
+                                ) { Txt("${hvacTemp}°", T.reading(12.sp), if (active) p.onSelected else p.ink) }
                             }
-                            else -> {}
                         }
                     }
                 }
             }
         }
 
-        // Right 1/3 (above Now Playing): Media tab on the left + bigger Mic + `|` + BÆO HUB on the right
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp)
-                    .background(Color.White.copy(alpha = 0.11f)),
-            )
-            Row(
-                Modifier.fillMaxSize().padding(bottom = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // Over the player: BÆOHUB + voice.
+        Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            val apps = page == Page.APPS
+            val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
+            HoldArea(
+                2_000L,
+                onHeld = { c.requestSettings() },
+                onTap = { c.selectPage(Page.APPS) },
+                modifier = Modifier.weight(1f).fillMaxHeight().clip(Round12)
+                    .background(if (apps) p.selected else Color.Transparent),
             ) {
-                // Media tab directly above the Now Playing card
-                val mActive = page == Page.MEDIA
-                val mLabelColor = lerp(p.ink.copy(alpha = 0.78f), p.onAccent, mediaActive)
-                val mIconColor = lerp(p.ink.copy(alpha = 0.68f), p.onAccent, mediaActive)
+                Row(
+                    Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (offline) {
+                        Icon(Icons.Rounded.CloudOff, null, Modifier.size(16.dp), tint = p.bad)
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    androidx.compose.foundation.text.BasicText(
+                        baeoWordmark("BÆOHUB"),
+                        style = T.wordmark(Wordmark.HEADER).copy(color = if (apps) p.onSelected else p.mute),
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (mic) {
+                Spacer(Modifier.width(8.dp))
+                val listening = vs.phase == VoicePhase.LISTENING
+                val micBg by animateColorAsState(if (listening) p.blush else p.surface, tween(150), label = "micBg")
                 Box(
-                    Modifier.height(42.dp).clip(Pill).tap { c.selectPage(Page.MEDIA) },
+                    Modifier.size(48.dp).clip(CircleShape).background(micBg)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown()
+                                c.micDown()
+                                waitForUpOrCancellation()
+                                c.micUp()
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.matchParentSize().graphicsLayer { alpha = mediaActive }.background(pillBrush))
-                    Row(
-                        Modifier.padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(tabIcon(Page.MEDIA), null, Modifier.size(21.dp), tint = mIconColor)
-                        Spacer(Modifier.width(8.dp))
-                        Txt(Page.MEDIA.label, T.label(18.sp, if (mActive) FontWeight.ExtraBold else FontWeight.SemiBold), mLabelColor, minSize = 14.sp)
-                    }
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                // Larger circular Mic button closer to BÆO HUB
-                if (mic) {
-                    val listening = vs.phase == VoicePhase.LISTENING
-                    val micBg by animateColorAsState(if (listening) p.blush else p.surface, tween(180), label = "micBg")
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).background(micBg)
-                            .border(1.dp, if (listening) p.blush else p.line, CircleShape)
-                            .pointerInput(Unit) {
-                                awaitEachGesture {
-                                    awaitFirstDown()
-                                    c.micDown()
-                                    waitForUpOrCancellation()
-                                    c.micUp()
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MicGlyph(if (listening) p.onBlush else p.ink.copy(alpha = 0.88f), 22.dp)
-                        if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                    }
-                }
-
-                val apps = page == Page.APPS
-                val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
-
-                // Crisp vertical `|` divider between Mic and BÆO HUB (no green dot)
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier.width(1.5.dp).height(22.dp).clip(Pill)
-                        .background(if (offline) p.bad else Color.White.copy(alpha = 0.22f)),
-                )
-                Spacer(Modifier.width(6.dp))
-
-                HoldArea(
-                    2_000L,
-                    onHeld = { c.requestSettings() },
-                    onTap = { c.selectPage(Page.APPS) },
-                    modifier = Modifier.height(42.dp).clip(Pill)
-                        .background(if (apps) p.accent else Color.Transparent),
-                ) {
-                    Row(Modifier.align(Alignment.Center).fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (offline) {
-                            Icon(Icons.Rounded.CloudOff, null, Modifier.size(15.dp), tint = if (apps) p.onAccent else p.bad)
-                            Spacer(Modifier.width(7.dp))
-                        }
-                        val wordColor = if (apps) p.onAccent else p.ink
-                        Txt("BÆO", T.wordmark(15.sp), wordColor)
-                        Spacer(Modifier.width(7.dp))
-                        Txt("HUB", T.wordmarkSuffix(15.sp), if (apps) wordColor else p.mute)
-                    }
+                    MicGlyph(if (listening) p.onBlush else p.ink, 22.dp)
+                    if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(6.dp))
                 }
             }
         }
     }
+}
+
+/**
+ * Wordmark sizes. Astrion's tracking is defined at 22 px (7 px = 0.318 em); the bar's header
+ * nameplate uses that size, the screensaver signature the remote's 16 sp footer size.
+ */
+object Wordmark {
+    val HEADER = 22.sp
+    val SCREENSAVER = 16.sp
 }
 
 /** Fires [onHeld] after a press of [holdMs]; a fill shows progress, letting go cancels (and is [onTap] if given). */
@@ -487,34 +450,34 @@ private fun AlertCard(a: Alert, more: Int, c: Controller, ha: HaApi, now: Long, 
     val p = LocalPalette.current
     val style = when (a.severity) {
         Severity.ALARM -> AlertStyle(
-            stripe = Color(0xFFC83249),
-            wash = Color(0x28C83249),
-            discBg = Color(0xFF3A1A23),
-            discFg = Color(0xFFF39AA8),
+            stripe = p.bad,
+            wash = p.bad.copy(alpha = 0.14f),
+            discBg = p.bad.copy(alpha = 0.18f),
+            discFg = p.bad,
             eyebrow = when (a.id) {
                 "leak" -> "ALERT · LEAK"
                 "intruder" -> "ALERT · INTRUDER"
                 "jammed" -> "ALERT · LOCK"
                 else -> "ALERT"
             },
-            eyebrowFg = Color(0xFFF39AA8),
-            btnBg = Color(0xFFC83249),
-            btnFg = Color.White,
+            eyebrowFg = p.bad,
+            btnBg = p.bad,
+            btnFg = if (p.night) Color(0xFF3A1019) else Color.White,
         )
         Severity.WARNING -> AlertStyle(
             stripe = p.blush,
             wash = p.blush.copy(alpha = 0.14f),
-            discBg = Color(0xFF35282B),
-            discFg = p.blush,
+            discBg = p.blush,
+            discFg = p.onBlush,
             eyebrow = if (a.id == "door") "SECURITY" else "NOTICE",
-            eyebrowFg = p.blush,
+            eyebrowFg = p.rose,
             btnBg = p.blush,
             btnFg = p.onBlush,
         )
         Severity.INFO -> AlertStyle(
             stripe = p.accent,
             wash = p.accent.copy(alpha = 0.12f),
-            discBg = Color(0xFF223332),
+            discBg = p.raised,
             discFg = p.accent,
             eyebrow = if (a.id == "washer") "LAUNDRY" else "INFO",
             eyebrowFg = p.accent,
@@ -526,9 +489,8 @@ private fun AlertCard(a: Alert, more: Int, c: Controller, ha: HaApi, now: Long, 
     Row(
         modifier
             .clip(Round16)
-            .background(Color(0xFF1D2226))
-            .background(Brush.horizontalGradient(0f to style.wash, 0.45f to Color.Transparent))
-            .border(1.dp, Color(0xFF323C43), Round16),
+            .background(p.surface)
+            .background(Brush.horizontalGradient(0f to style.wash, 0.45f to Color.Transparent)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left severity accent stripe matching VivoCube cards.
@@ -542,7 +504,7 @@ private fun AlertCard(a: Alert, more: Int, c: Controller, ha: HaApi, now: Long, 
                 val entity = a.cameras[cam % a.cameras.size]
                 Box(Modifier.fillMaxHeight().aspectRatio(4f / 3f).clip(Round12).tap { cam++ }) {
                     CameraView(entity, ha, Modifier.fillMaxSize())
-                    Box(Modifier.align(Alignment.BottomStart).padding(6.dp).clip(Pill).background(Color(0xB814191D)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Box(Modifier.align(Alignment.BottomStart).padding(6.dp).clip(Pill).background(Color(0xB8121E24)).padding(horizontal = 8.dp, vertical = 2.dp)) {
                         Txt(if (entity == E.DOORBELL_CAMERA) "Entrance · tap for front door" else "Front door · tap for entrance", T.body(11.sp), Color.White)
                     }
                 }
@@ -585,7 +547,6 @@ private fun AlertCard(a: Alert, more: Int, c: Controller, ha: HaApi, now: Long, 
                         CenterBox(
                             Modifier.height(50.dp).clip(Pill)
                                 .background(p.raised)
-                                .border(1.dp, p.line, Pill)
                                 .tap { c.runAlertAction(a, act) }
                                 .padding(horizontal = 16.dp),
                         ) {
@@ -654,7 +615,7 @@ private fun VoiceCard(v: VoiceState, c: Controller, modifier: Modifier) {
     val p = LocalPalette.current
     val err = v.phase == VoicePhase.ERROR
     Row(
-        modifier.clip(Round16).background(Color(0xFF20272C)).border(1.dp, p.line, Round16)
+        modifier.clip(Round16).background(p.surface)
             .tap { c.voiceDismiss() }.padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -774,14 +735,17 @@ private fun Screensaver(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, now
                 }
             }
         }
-        // Subtle BÆO HUB signature bottom-left.
+        // Subtle BÆOHUB signature bottom-left, the Astrion wordmark.
         Row(
             Modifier.align(Alignment.BottomStart).padding(start = 38.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Txt("BÆO", T.wordmark(11.sp), p.blush.copy(alpha = 0.44f))
-            Txt("HUB", T.wordmarkSuffix(11.sp), blushMute.copy(alpha = 0.44f))
+            androidx.compose.foundation.text.BasicText(
+                baeoWordmark("BÆOHUB"),
+                style = T.wordmark(Wordmark.SCREENSAVER).copy(color = blushMute.copy(alpha = 0.6f)),
+                maxLines = 1,
+            )
         }
         // Catches the waking touch so it doesn't also press something underneath.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {

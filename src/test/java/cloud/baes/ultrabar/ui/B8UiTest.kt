@@ -1,6 +1,7 @@
 package cloud.baes.ultrabar.ui
 
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -21,7 +22,7 @@ class B8UiTest : ScreenshotTestBase() {
     @Test fun noAppsTabAndTheLogoOpensApps() {
         shoot("b8_media", dir = "build/test-shots")
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("Apps")).fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithText("BÆO").performClick()
+        compose.onNodeWithText("BÆOHUB").performClick()
         compose.waitForIdle()
         assertEquals(Page.APPS, c.state.value.page)
         assertTrue(c.state.value.pin == null) // a tap is not the Settings hold
@@ -33,7 +34,7 @@ class B8UiTest : ScreenshotTestBase() {
         compose.waitForIdle()
         assertEquals(4, c.state.value.lightPopup)
         assertTrue("calls: ${ha.calls}", ha.calls.isEmpty())
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.waitForIdle()
         assertEquals(null, c.state.value.lightPopup)
         assertTrue(ha.calls.isEmpty())

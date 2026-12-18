@@ -73,7 +73,7 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
     val playing = state == "playing"
     val title = mp?.attrString("media_title")
     val artist = if (video) videoSubtitle(mp) else mp?.attrString("media_artist") ?: mp?.attrString("media_album_name")
-    val rooms = E.ROOMS.indices.filter { c.roomJoined(it, e) }.map { E.ROOMS[it].name to c.roomVolume(it, e)?.let { v -> (v * 100).roundToInt() } }
+    val rooms = E.ROOMS.indices.filter { c.roomJoined(it, e) }.map { E.ROOMS[it].short to c.roomVolume(it, e)?.let { v -> (v * 100).roundToInt() } }
     val knobOnGroup = ui.volumeShown && ui.volumeRoom == null
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -85,13 +85,12 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
     }
     val frac = if (duration != null && duration > 0 && pos != null) (pos / duration).toFloat().coerceIn(0f, 1f) else 0f
 
-    // Bæo Night Now Playing card: opaque mineral slate (#20272C) with a gentle 14% art glow
-    // contained inside the card (matching the phone widget's media pill) and circular transport discs.
+    // The phone widget's media pill: a flat surface card with the art's blur glowing in from the
+    // left, round transport discs, the accent play button.
     Box(
         modifier
             .clip(Round16)
-            .background(Color(0xFF20272C))
-            .border(1.dp, Color(0xFF323C43), Round16),
+            .background(p.surface),
     ) {
         if (art != null) {
             Image(
@@ -100,14 +99,14 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
                 Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
                 filterQuality = FilterQuality.High,
-                alpha = 0.22f,
+                alpha = if (p.night) 0.30f else 0.22f,
             )
             Box(
                 Modifier.matchParentSize().background(
                     Brush.horizontalGradient(
-                        0f to Color(0x4020272C),
-                        0.55f to Color(0xD920272C),
-                        1f to Color(0xFF20272C),
+                        0f to p.surface.copy(alpha = 0.25f),
+                        0.55f to p.surface.copy(alpha = 0.85f),
+                        1f to p.surface,
                     ),
                 ),
             )
@@ -139,7 +138,7 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
                     }
                 }
                 Column {
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF343F47))) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(p.raised)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(p.accent))
                     }
                     Spacer(Modifier.height(8.dp))
@@ -195,8 +194,7 @@ fun VideoFallbackPoster(isTvInput: Boolean = false, modifier: Modifier = Modifie
     val p = LocalPalette.current
     val icon = if (isTvInput) BarIcons.tv["TV on"]!! else BarIcons.tv["Plex"]!!
     Box(
-        modifier.clip(Round10).background(Brush.verticalGradient(listOf(Color(0xFF213F4D), Color(0xFF16242B))))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), Round10),
+        modifier.clip(Round10).background(Brush.verticalGradient(listOf(Color(0xFF2A4F5F), Color(0xFF16242B)))),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, Modifier.size(if (isTvInput) 52.dp else 40.dp), tint = p.accent.copy(alpha = 0.78f))

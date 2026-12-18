@@ -141,6 +141,7 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
             "cover.set_cover_position" -> id?.let { attr(it, "current_position" to call.data["position"]) }
             "lock.unlock" -> id?.let { set(it, "unlocked") }
             "input_boolean.turn_on", "input_boolean.turn_off" -> id?.let { set(it, if (call.service == "turn_on") "on" else "off") }
+            "input_boolean.toggle" -> id?.let { set(it, if (_entities.value[it]?.isOn == true) "off" else "on") }
             "script.turn_on" -> {} // blinds_hold, intercom_let_in: nothing to show in the demo
             "cover.open_cover" -> id?.let { attr(it, "current_position" to if (E.BLINDS.firstOrNull { b -> b.cover == it }?.inverted == true) 0 else 100) }
             "cover.close_cover" -> id?.let { attr(it, "current_position" to if (E.BLINDS.firstOrNull { b -> b.cover == it }?.inverted == true) 100 else 0) }
@@ -180,6 +181,9 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
         /** A plausible Thursday evening in the Club. Names match the live friendly names. */
         fun demoSeed(): EntityMap = mapOf(
             st(E.NIGHT, "off", "friendly_name" to "Bæo night"),
+            st(E.MUSIC_FOLLOWS, "on", "friendly_name" to "Music follows me"),
+            st(E.SONOS_UNGROUP, "unknown", "friendly_name" to "UltraBar Sonos ungroup"),
+            st(E.QUIET_HOURS, "off", "friendly_name" to "Quiet hours"),
             st(E.PLAYER, "playing",
                 "friendly_name" to "Club", "media_title" to "Welcome to Paradise", "media_artist" to "PDM",
                 "media_album_name" to "Pride Dance Mix", "entity_picture" to "/demo/art/PDM", "volume_level" to 0.32, "media_duration" to 3600,

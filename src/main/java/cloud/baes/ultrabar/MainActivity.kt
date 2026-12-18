@@ -37,6 +37,14 @@ class MainActivity : ComponentActivity() {
         runCatching { startService(Intent(this, PluginService::class.java)) }
 
         val g = graph
+        // LineOS's own left-edge swipe arrives as BACK (seen on the bar 2026-12-18: it used to
+        // close the app). Now it steps back inside the app: popups, browsers, then the previous
+        // page. Only with nothing left to go back to does the bar drop to LineOS, as before.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (g.controller.back() == "none") moveTaskToBack(true)
+            }
+        })
         setContent {
             val settings by g.settings.settings.collectAsState()
             val plugin by g.pluginStatus.collectAsState()

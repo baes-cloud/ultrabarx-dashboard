@@ -92,7 +92,7 @@ abstract class ScreenshotTestBase(protected val ha: DemoHa = DemoHa()) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w1424dp-h280dp-land-mdpi")
 class ScreenshotTest : ScreenshotTestBase() {
-    // Dark only since B6 (Bae, 2026-12-11): every shot is Sea glass Night whatever baeo_night says.
+    // v1.2.0: colours follow binary_sensor.baeo_night; the demo house is Day (V2ScreenshotTest has both).
     @Test fun media() = shoot("01_media")
     @Test fun climate() = shoot("02_climate") { c.selectPage(Page.CLIMATE) }
     @Test fun blinds() = shoot("03_blinds") { c.selectPage(Page.BLINDS) }

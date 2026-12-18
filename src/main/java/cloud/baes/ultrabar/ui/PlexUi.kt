@@ -169,6 +169,36 @@ fun PlexPanel(px: PlexBrowser, s: PlexState, c: Controller) {
     }
 }
 
+/**
+ * The TV page with the browser closed (v1.2.0): On Deck as posters, plus Library and Search.
+ * Tapping a poster opens the browser and plays it (films, episodes) or opens the show.
+ */
+@Composable
+fun PlexPreview(px: PlexBrowser, s: PlexState, c: Controller) {
+    LaunchedEffect(Unit) { px.preload() }
+    val page = s.shelves[PlexShelf.ON_DECK]
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PlexGap)) {
+        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Eyebrow("Plex · On Deck", Modifier.weight(1f))
+            SmallPill("Library", Icons.Rounded.Movie) { c.openPlex() }
+            SmallPill("Search", Icons.Rounded.Search) { c.openPlex(PlexLevel.Search()) }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            PlexEntryRow(
+                px = px,
+                levelKey = "preview",
+                entries = page?.items.orEmpty(),
+                focus = -1,
+                loading = px.source().configured && (page == null || s.loadingKey == "shelf:${PlexShelf.ON_DECK.name}"),
+                error = page?.error,
+                emptyText = PlexUrl.emptyMessage(px.source().hostLabel, page?.error),
+                onRetry = { px.preload(force = true) },
+                onTap = { c.openPlex(); px.openEntry(it) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun PlexHeader(px: PlexBrowser, s: PlexState, c: Controller) {
     val p = LocalPalette.current
@@ -497,7 +527,7 @@ private fun PlexMediaTile(px: PlexBrowser, e: PlexEntry, modifier: Modifier, foc
         Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 7.dp)) {
             Txt(e.title, T.headline(if (e.wideThumb) 16.sp else 14.sp), PlexOnScrim, maxLines = 2, minSize = 12.sp)
             if (e.subtitle.isNotBlank() && e.subtitle != e.badge) {
-                Txt(e.subtitle, T.body(12.sp), PlexOnScrim.copy(alpha = 0.80f), maxLines = 1)
+                Txt(e.subtitle, T.body(13.sp).copy(fontWeight = FontWeight.SemiBold), PlexOnScrim.copy(alpha = 0.90f), maxLines = 1)
             }
         }
     }

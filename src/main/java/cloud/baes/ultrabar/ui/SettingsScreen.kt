@@ -91,6 +91,7 @@ fun SettingsScreen(
     var background by remember { mutableStateOf(s.keysInBackground) }
     var boot by remember { mutableStateOf(s.launchOnBoot) }
     var saverSec by remember { mutableIntStateOf(s.screensaverSec) }
+    var nightOnly by remember { mutableStateOf(s.nightOnly) }
     val pkgs = remember { s.apps.map { mutableStateOf(it.pkg) } }
     var ptt by remember { mutableStateOf(s.voicePtt) }
     var wake by remember { mutableStateOf(s.wakeWord) }
@@ -118,7 +119,7 @@ fun SettingsScreen(
         val edited = s.copy(
             haUrl = url.trim(), demo = demo,
             keyboardModules = keyboard, keysInBackground = background, launchOnBoot = boot,
-            screensaverSec = saverSec,
+            screensaverSec = saverSec, nightOnly = nightOnly,
             apps = s.apps.mapIndexed { i, t -> t.copy(pkg = pkgs[i].value.trim()) },
             voicePtt = ptt, wakeWord = wake, voiceReplyOnBar = reply, assistPipeline = pipeline.trim().ifEmpty { Settings.DEFAULT_PIPELINE },
             alertSounds = sounds, tvVolumeTarget = tvTarget,
@@ -194,6 +195,7 @@ fun SettingsScreen(
                         SettingToggleRow("Knob & keys in background", "Keep module controls active over other apps", background, Modifier.weight(1f)) { background = it }
                         SettingToggleRow("Bring up after boot", "LineOS plugin auto-launches dashboard", boot, Modifier.weight(1f)) { boot = it }
                         SettingToggleRow("Keyboard as knob & keys", "USB keyboard or emulator shortcuts", keyboard, Modifier.weight(1f)) { keyboard = it }
+                        SettingToggleRow("Night colours all day", "Off: Day by day, Night after dark (Bæo night)", nightOnly, Modifier.weight(1f)) { nightOnly = it }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(

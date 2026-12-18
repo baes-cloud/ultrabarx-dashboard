@@ -116,7 +116,7 @@ class AppGraph(val context: Context) {
             }
         }
         controller.voice = voice
-        controller.sounds = ToneAlertSounds()
+        controller.sounds = ToneAlertSounds(context)
         controller.pinLock = PinLock(settings.pinVault)
         controller.attach(bus.events)
         barLog.start()

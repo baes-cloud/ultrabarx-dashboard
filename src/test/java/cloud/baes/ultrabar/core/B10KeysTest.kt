@@ -85,14 +85,14 @@ class B10KeysTest {
         assertTrue(r.ha.calls.none { it.service.startsWith("volume") })
     }
 
-    @Test fun volumeLineTapHandsTheKnobToVolumeFor4s() = runTest {
+    @Test fun volumeLineTapHandsTheKnobToVolumeFor6s() = runTest {
         val r = rig()
         r.c.openBrowser(Level.Sets()); runCurrent()
         r.c.volumeGroupTap()
         r.c.onModuleEvent(ModuleEvent.Rotate(1)); runCurrent()
         assertEquals(0, r.b.state.value.focus)
         assertTrue(r.c.state.value.volumeShown)
-        advanceTimeBy(5_000); runCurrent()
+        advanceTimeBy(7_000); runCurrent()
         assertFalse(r.c.state.value.volumeShown)
         r.c.onModuleEvent(ModuleEvent.Rotate(1)); runCurrent()
         assertEquals(1, r.b.state.value.focus)

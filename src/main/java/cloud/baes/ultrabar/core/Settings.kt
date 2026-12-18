@@ -40,6 +40,11 @@ data class Settings(
      * binary_sensor.baeo_night only sets how dim it goes. The screensaver is also what sends the bar back to Media.
      */
     val screensaverSec: Int = 180,
+    /**
+     * v1.2.0: colours follow binary_sensor.baeo_night (Sea glass Day by day, Night after dark) like
+     * the TV and Hub screens. On = Night all day (the 2026-12-11 "dark only" look).
+     */
+    val nightOnly: Boolean = false,
     val apps: List<AppTile> = DEFAULT_APPS,
     val tvVolumeTarget: TvVolumeTarget = TvVolumeTarget.SONOS_CLUB,
     /** Chime/alarm tone on the bar when an alert first shows. Off by default (HA already announces). */
@@ -171,6 +176,7 @@ class SettingsStore(private val context: Context) {
             launchOnBoot = prefs.getBoolean("launch_on_boot", d.launchOnBoot),
             // New key in B8: the old night-only 60 s value is not carried over, so the bar starts at 3 min.
             screensaverSec = prefs.getInt("screensaver_sec", d.screensaverSec),
+            nightOnly = prefs.getBoolean("night_only", d.nightOnly),
             apps = apps,
             tvVolumeTarget = runCatching { TvVolumeTarget.valueOf(prefs.getString("tv_volume_target", null) ?: "") }.getOrDefault(d.tvVolumeTarget),
             alertSounds = prefs.getBoolean("alert_sounds", d.alertSounds),
@@ -204,6 +210,7 @@ class SettingsStore(private val context: Context) {
             putBoolean("keys_in_background", s.keysInBackground)
             putBoolean("launch_on_boot", s.launchOnBoot)
             putInt("screensaver_sec", s.screensaverSec)
+            putBoolean("night_only", s.nightOnly)
             s.apps.forEachIndexed { i, t -> putString("app${i}_label", t.label); putString("app${i}_pkg", t.pkg.trim()) }
             putString("tv_volume_target", s.tvVolumeTarget.name)
             putBoolean("alert_sounds", s.alertSounds)

@@ -138,12 +138,12 @@ class VolumeDialsTest {
         assertTrue(r.ha.all("media_player", "volume_set").isEmpty())
     }
 
-    @Test fun hides4sAfterTheLastTurnOrTapThenResetsToTheGroup() = runTest {
+    @Test fun hides6sAfterTheLastTurnOrTapThenResetsToTheGroup() = runTest {
         val r = setup()
         r.c.turn(+1)
-        advanceTimeBy(3_000); r.c.volumeRoomTap(LIVING) // a tap restarts the 4 s
-        advanceTimeBy(3_000); r.c.turn(+1) // so does a turn
-        advanceTimeBy(3_900); runCurrent()
+        advanceTimeBy(5_000); r.c.volumeRoomTap(LIVING) // a tap restarts the 6 s (Bae, 2026-12-18: was 4 s)
+        advanceTimeBy(5_000); r.c.turn(+1) // so does a turn
+        advanceTimeBy(5_900); runCurrent()
         assertTrue(r.c.state.value.volumeShown)
         assertEquals(LIVING, r.c.state.value.volumeRoom)
         advanceTimeBy(200); runCurrent()

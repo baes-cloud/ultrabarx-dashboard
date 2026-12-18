@@ -97,7 +97,9 @@ fun interface AlertSounds {
  *  DotKey small bottom = next scene, hold = all lights off
  *  The mapping itself is [KeyMap]; this class carries the actions out.
  *  The door is never unlocked from a hardware key: only an on-screen hold does that.
- *  While the screensaver shows, the first touch, turn or key press only wakes the bar.
+ *  While the screensaver shows, the first touch, turn or knob push only wakes the bar. DotKey
+ *  presses wake it AND act (Bae, 2026-12-18): their actions don't depend on what's on screen.
+ *  With the screen turned off on purpose, every key only wakes.
  */
 class Controller(
     private val scope: CoroutineScope,
@@ -115,9 +117,13 @@ class Controller(
         /** Streaming throttle interval while turning the knob or dragging a volume arc. */
         const val VOLUME_SEND_MS = 230L
         /** The volume popup hides this long after the last knob turn or tap, then goes back to the group. */
-        const val VOLUME_POPUP_MS = 4_000L
+        const val VOLUME_POPUP_MS = 6_000L
         const val TICK_MS = 1_000L
-        val CYCLE = listOf(Page.MEDIA, Page.CLIMATE, Page.BLINDS, Page.LIGHTS, Page.TV)
+        /** v1.2.0: Climate and Blinds share one page (Page.BLINDS = that page with the knob on the blinds). */
+        val CYCLE = listOf(Page.MEDIA, Page.CLIMATE, Page.LIGHTS, Page.TV)
+        /** A swipe in from the left edge: how far in it may start, and how far it must travel. */
+        const val EDGE_START_DP = 28f
+        const val EDGE_TRAVEL_DP = 70f
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -241,7 +247,8 @@ class Controller(
             }
             is ModuleEvent.Key -> {
                 val id = KeyId(e.module, e.key)
-                if (e.down && asleep) { swallowUntilUp += id; touch(); return } // wake only
+                val wakeOnly = asleep && (e.module != Module.DOT_KEY || _state.value.screenOff)
+                if (e.down && wakeOnly) { swallowUntilUp += id; touch(); return }
                 if (id in swallowUntilUp) { if (!e.down) swallowUntilUp -= id; touch(); return }
                 touch()
                 gestures.onKey(e)
@@ -393,6 +400,7 @@ class Controller(
 
     /** Screensaver (or screen off) on, and the bar reset to Media underneath it, popups closed. */
     private fun sleep(off: Boolean) {
+        history.clear()
         hideVolume()
         browser?.clear()
         plex?.clear()
@@ -414,9 +422,50 @@ class Controller(
 
     // ---- navigation -------------------------------------------------------------------------
 
-    fun selectPage(p: Page) {
+    /** Pages visited, newest last, for the edge swipe's "back" (Climate and Blinds count as one). */
+    private val history = ArrayDeque<Page>()
+
+    private fun samePage(a: Page, b: Page) = a == b || (a in CLIMATE_PAGES && b in CLIMATE_PAGES)
+    private val CLIMATE_PAGES = setOf(Page.CLIMATE, Page.BLINDS)
+
+    /**
+     * Swipe in from the left edge (v1.2.0), like Android's back: closes the top-most thing that
+     * is open (PIN pad, Settings, voice card, volume dials, light popup, Playlists picker), steps
+     * back in the media or Plex browser, and otherwise goes back to the previous page (Media if
+     * there is none). Alerts are left alone: they need a deliberate Dismiss.
+     * Returns what it did, for the tests.
+     */
+    fun back(): String {
+        touch()
+        val st = _state.value
+        when {
+            st.pin != null -> { pinCancel(); return "pin" }
+            st.settingsOpen -> { openSettings(false); return "settings" }
+            voice?.busy == true || voiceShownForBack -> { voiceDismiss(); return "voice" }
+            st.volumeShown -> { hideVolume(); return "volume" }
+            st.lightPopup != null -> { closeLight(); return "light" }
+            st.pickIndex != null -> { closePlaylists(); return "playlists" }
+            st.page == Page.MEDIA && browser?.isOpen == true -> { browser?.back(); return "browser" }
+            st.page == Page.TV && plex?.isOpen == true -> { plex?.back(); return "plex" }
+            st.page == Page.BLINDS -> { selectPage(Page.CLIMATE, record = false); return "page" }
+        }
+        while (history.isNotEmpty()) {
+            val prev = history.removeLast()
+            if (!samePage(prev, st.page)) { selectPage(prev, record = false); return "page" }
+        }
+        if (st.page != Page.MEDIA) { selectPage(Page.MEDIA, record = false); return "page" }
+        return "none"
+    }
+
+    /** Set by the UI while the voice card shows after a reply (VoiceSession is idle but the card is up). */
+    var voiceShownForBack: Boolean = false
+
+    fun selectPage(p: Page) = selectPage(p, record = true)
+
+    private fun selectPage(p: Page, record: Boolean) {
         touch()
         val from = _state.value.page
+        if (record && !samePage(p, from)) { history.addLast(from); while (history.size > 8) history.removeFirst() }
         if (p != from) hideVolume()
         browser?.let { b ->
             when {
@@ -551,6 +600,20 @@ class Controller(
         toast("Playing ${mix.name}")
     }
 
+    /** BÆOLINK on/off (input_boolean.music_follows_me). */
+    fun toggleBaeoLink() {
+        touch()
+        val on = ents[E.MUSIC_FOLLOWS]?.isOn == true
+        call("input_boolean", "toggle", E.MUSIC_FOLLOWS, "BÆOLINK")
+        toast(if (on) "BÆOLINK off" else "BÆOLINK on: music follows you")
+    }
+
+    /** Every other room leaves the Club (script.ungroup_sonos). */
+    fun unjoinAll() {
+        pressButton(E.SONOS_UNGROUP, "Unjoin all")
+        toast("Club only")
+    }
+
     fun roomJoined(i: Int, e: EntityMap = ents): Boolean {
         val members = e[E.PLAYER]?.attrStringList("group_members").orEmpty()
         return E.ROOMS[i].player in members
@@ -604,6 +667,14 @@ class Controller(
         if (i !in E.ROOMS.indices) return
         bumpVolumePopup()
         _state.update { it.copy(volumeRoom = if (it.volumeRoom == i) null else i) }
+    }
+
+    /** A long press on a room pill (Media): the volume popup, with that room on the knob. */
+    fun openRoomVolume(i: Int) {
+        touch()
+        if (i !in E.ROOMS.indices) return
+        bumpVolumePopup()
+        _state.update { it.copy(volumeRoom = i) }
     }
 
     /** A tap on the Club dial (now playing): the knob goes back to the whole group. */
@@ -740,7 +811,11 @@ class Controller(
     private val blindSentAt = HashMap<Int, Long>()
     private val blindJobs = HashMap<Int, Job>()
 
-    fun selectBlind(i: Int) { touch(); _state.update { it.copy(selectedBlind = i) } }
+    /** Picks a blind on the Climate page; the knob then moves it (the page becomes Page.BLINDS). */
+    fun selectBlind(i: Int) { touch(); _state.update { it.copy(selectedBlind = i, page = if (it.page == Page.CLIMATE) Page.BLINDS else it.page) } }
+
+    /** A touch on the aircon card of the Climate page: the knob goes back to the setpoint. */
+    fun focusClimate() { touch(); _state.update { if (it.page == Page.BLINDS) it.copy(page = Page.CLIMATE) else it } }
 
     fun blindStep(n: Int) {
         lastBlindTurn = n.coerceIn(-1, 1)
@@ -1018,12 +1093,27 @@ class Controller(
         if (up.visible != _state.value.alerts) _state.update { it.copy(alerts = up.visible) }
         if (up.fresh.isEmpty()) return
         if (up.fresh.any { it.wakes }) touch()
-        if (settings.value.alertSounds) {
-            up.fresh.map { it.sound }.maxByOrNull { it.ordinal }?.takeIf { it != AlertSound.NONE }?.let { s -> sounds?.play(s) }
-        }
+        // The doorbell always rings on the bar (Bae, 2026-12-18); other alert sounds follow the setting.
+        up.fresh.map { it.sound }
+            .filter { settings.value.alertSounds || it == AlertSound.DOORBELL }
+            .maxByOrNull { it.ordinal }?.takeIf { it != AlertSound.NONE }?.let { s -> sounds?.play(softenForQuietHours(s)) }
     }
 
     fun activeAlerts(): List<Alert> = _state.value.alerts
+
+    /**
+     * The bar's speaker in quiet hours (binary_sensor.quiet_hours, or Bæo night): chimes play
+     * soft. The leak alarm stays loud; a burst pipe at 2 am should wake the house.
+     */
+    internal fun softenForQuietHours(s: AlertSound): AlertSound {
+        val quiet = ents[E.QUIET_HOURS]?.isOn == true || ents[E.NIGHT]?.isOn == true
+        if (!quiet) return s
+        return when (s) {
+            AlertSound.CHIME -> AlertSound.CHIME_SOFT
+            AlertSound.DOORBELL -> AlertSound.DOORBELL_SOFT
+            else -> s
+        }
+    }
 }
 
 fun fmtTemp(t: Double): String = if (abs(t - t.roundToInt()) < 0.05) "${t.roundToInt()}°" else String.format(java.util.Locale.US, "%.1f°", t)

@@ -10,7 +10,11 @@ import java.util.Locale
 enum class Severity { ALARM, WARNING, INFO }
 
 /** A sound the bar may play when an alert first shows (only if "Alert sounds" is on). */
-enum class AlertSound { NONE, CHIME, ALARM }
+/**
+ * Loudness order matters: the loudest fresh alert's sound wins. CHIME_SOFT = a chime in quiet hours.
+ * DOORBELL = the intercom ring (your own clip, or the chime), DOORBELL_SOFT = the same in quiet hours.
+ */
+enum class AlertSound { NONE, CHIME_SOFT, CHIME, DOORBELL_SOFT, DOORBELL, ALARM }
 
 /**
  * A button on an alert card. Calls a package [button] or a [service] on [entity].
@@ -108,7 +112,7 @@ object Alerts {
                 } else emptyList()
                 add(Alert("doorbell", "doorbell@$rang", Severity.WARNING, "Someone's at the door",
                     "Building entrance rang at ${localTime(rang, zone)}", actions,
-                    cameras = listOf(E.DOORBELL_CAMERA, E.FRONT_DOOR_CAMERA), sound = AlertSound.CHIME))
+                    cameras = listOf(E.DOORBELL_CAMERA, E.FRONT_DOOR_CAMERA), sound = AlertSound.DOORBELL))
             }
         }
         val lock = e[E.LOCK]

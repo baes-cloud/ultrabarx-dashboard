@@ -44,15 +44,33 @@ class B1ControllerTest {
     private fun Controller.up(m: Module, k: Int) = onModuleEvent(ModuleEvent.Key(m, k, false))
     private fun DemoHa.last(domain: String, service: String): ServiceCall? = calls.lastOrNull { it.domain == domain && it.service == service }
 
-    @Test fun wakingKeyPressIsNotActedOn() = runTest {
+    @Test fun dotKeyPressWakesTheScreensaverAndActsOnTheFirstPress() = runTest {
         val (c, ha, _) = setup()
         c.startScreensaver()
-        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(800); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM) // would be "all lights off"
+        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM)
+        assertFalse(c.state.value.screensaver)
+        advanceTimeBy(400); runCurrent()
+        assertEquals(1, ha.calls.size) // next scene, once
+        c.startScreensaver()
+        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(800); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM)
+        assertEquals(E.LIGHTS_OFF, ha.last("button", "press")?.entityId) // a hold counts too
+    }
+
+    @Test fun dotKeyOnlyWakesAScreenTurnedOffOnPurpose() = runTest {
+        val (c, ha, _) = setup()
+        c.screenOff()
+        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(800); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM)
         advanceTimeBy(500)
+        assertFalse(c.state.value.screenOff)
+        assertTrue(ha.calls.isEmpty())
+    }
+
+    @Test fun wakingKnobPushIsNotActedOn() = runTest {
+        val (c, ha, _) = setup()
+        c.startScreensaver()
+        c.down(Module.KNOB_KEY, 0); c.up(Module.KNOB_KEY, 0); advanceTimeBy(1_000)
         assertFalse(c.state.value.screensaver)
         assertTrue(ha.calls.isEmpty())
-        c.down(Module.DOT_KEY, DotKeys.SMALL_BOTTOM); advanceTimeBy(800); c.up(Module.DOT_KEY, DotKeys.SMALL_BOTTOM) // awake now: it acts
-        assertEquals(E.LIGHTS_OFF, ha.last("button", "press")?.entityId)
     }
 
     @Test fun wakingKnobTurnIsNotActedOn() = runTest {
@@ -92,7 +110,7 @@ class B1ControllerTest {
         assertTrue(c.state.value.screensaver)
     }
 
-    @Test fun doorbellWakesTheScreenAndChimesOnlyWhenSoundsAreOn() = runTest {
+    @Test fun doorbellAlwaysRingsOtherSoundsOnlyWhenSoundsAreOn() = runTest {
         val (c, ha, settings) = setup()
         val played = mutableListOf<AlertSound>()
         c.sounds = AlertSounds { played += it }
@@ -100,12 +118,15 @@ class B1ControllerTest {
         ha.set(E.DOORBELL, Instant.ofEpochMilli(base).toString(), "event_type" to "ring"); runCurrent()
         assertFalse(c.state.value.screensaver)
         assertEquals("doorbell", c.state.value.alerts.single().id)
-        assertTrue(played.isEmpty()) // alert sounds are off by default
+        // The doorbell rings even with alert sounds off (default); Bæo night = quiet, so soft.
+        assertEquals(listOf(AlertSound.DOORBELL_SOFT), played)
+        ha.set(E.WASHER_DONE, "on"); runCurrent()
+        assertEquals(1, played.size) // other alerts stay silent while sounds are off
         settings.value = settings.value.copy(alertSounds = true)
         ha.set(E.LEAK, "on"); runCurrent()
-        assertEquals(listOf(AlertSound.ALARM), played)
+        assertEquals(listOf(AlertSound.DOORBELL_SOFT, AlertSound.ALARM), played)
         advanceTimeBy(5_000); runCurrent()
-        assertEquals(1, played.size) // once, not every tick
+        assertEquals(2, played.size) // once each, not every tick
     }
 
     @Test fun washerDoesNotWakeTheScreensaver() = runTest {

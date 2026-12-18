@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
@@ -81,7 +83,7 @@ object BarIcons {
     }
     val tv: Map<String, ImageVector> = mapOf(
         "TV on" to Icons.Rounded.Tv,
-        "iview" to Icons.Rounded.LiveTv,
+        "ABC" to Icons.Rounded.LiveTv,
         "Plex" to Icons.Rounded.Movie,
         "BBC" to Icons.Rounded.Newspaper,
         "TV off" to Icons.Rounded.TvOff,
@@ -96,6 +98,8 @@ object BarIcons {
     val unlock = Icons.Rounded.LockOpen
     val automations = Icons.Rounded.AutoMode
     val speaker = Icons.Rounded.Speaker
+    val unjoin = Icons.Rounded.LinkOff
+    val tvSound = Icons.Rounded.SpeakerGroup
     val volume = Icons.Rounded.VolumeUp
     val music = Icons.Rounded.QueueMusic
 

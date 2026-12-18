@@ -16,10 +16,17 @@ object E {
     /** script.long_music (the remotes' Music hold): stops a ringing work alarm, unjoins the other rooms, Club Sonos to TV input. */
     const val SONOS_TV_SCRIPT = "long_music"
     const val PLAYLIST_TIMEOUT_MS = 12_000L
+    /** BÆOLINK (as on the Astrion Zones tab): music follows Bae from room to room. */
+    const val MUSIC_FOLLOWS = "input_boolean.music_follows_me"
+    /** script.ungroup_sonos via the package button: every room leaves the Club. */
+    const val SONOS_UNGROUP = "button.ultrabar_sonos_ungroup"
+    /** Quiet hours (VIC noise rules, packages/noise): the bar's own chimes play softer. */
+    const val QUIET_HOURS = "binary_sensor.quiet_hours"
 
-    data class Room(val name: String, val player: String, val switch: String)
+    /** [short] is what the bar shows (Bae, 2026-12-18: "Living Rm" so the text can be larger); [name] matches MA/HA. */
+    data class Room(val name: String, val player: String, val switch: String, val short: String = name)
     val ROOMS = listOf(
-        Room("Living Room", "media_player.unnamed_room_5", "switch.ultrabar_sonos_living_room"),
+        Room("Living Room", "media_player.unnamed_room_5", "switch.ultrabar_sonos_living_room", short = "Living Rm"),
         Room("Bedroom", "media_player.bedroom_sonos", "switch.ultrabar_sonos_bedroom"),
         Room("Bathroom", "media_player.bathroom_sonos", "switch.ultrabar_sonos_bathroom"),
         Room("Office", "media_player.office_sonos", "switch.ultrabar_sonos_office"),
@@ -132,11 +139,13 @@ object E {
     data class TvAction(val name: String, val button: String)
     val TV_ACTIONS = listOf(
         TvAction("TV on", "button.ultrabar_tv_on"),
-        TvAction("iview", "button.ultrabar_tv_abc_iview"),
+        TvAction("ABC", "button.ultrabar_tv_abc_iview"),
         TvAction("Plex", "button.ultrabar_tv_plex"),
         TvAction("BBC", "button.ultrabar_tv_bbc_news"),
         TvAction("TV off", "button.ultrabar_tv_off"),
     )
+    /** The TV page's button block, two per row (v1.2.0): TV sound = the KnobKey hold (script.long_music). */
+    val TV_GRID = listOf("TV on", "TV off", "ABC", "BBC", "Plex", "TV sound")
     const val TV_ON = "button.ultrabar_tv_on"
     const val TV_PLEX = "button.ultrabar_tv_plex"
     /** Cold-TV wake + Plex deep link entities (configured in Settings or import.json). */
@@ -200,7 +209,7 @@ object E {
     /** What subscribe_entities is limited to. */
     val WATCH: Set<String> by lazy {
         buildSet {
-            add(NIGHT); add(PLAYER); add(CLIMATE); add(BALCONY_DOOR); add(MIRROR_BALL); add(TV); add(LOCK)
+            add(NIGHT); add(MUSIC_FOLLOWS); add(SONOS_UNGROUP); add(QUIET_HOURS); add(PLAYER); add(CLIMATE); add(BALCONY_DOOR); add(MIRROR_BALL); add(TV); add(LOCK)
             add(AUTOMATIONS); add(ALARM_RINGING); add(ALARM_SNOOZE_TIMER); add(WORK_START); add(WEATHER); add(AUTO_STAY)
             add(LEAK); add(WASHER_DONE); add(DOORBELL); add(INTRUDER); add(KEEP_UNLOCKED)
             add(UNLOCK_HOLD); add(TAG_GRACE); add(LOCK_UNLOCKED_ALARM); add(FRONT_DOOR_OPEN)

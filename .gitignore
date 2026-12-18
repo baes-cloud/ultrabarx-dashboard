@@ -25,3 +25,5 @@ __pycache__/
 /screenshots/b13_*.png
 /screenshots/b14_*.png
 /screenshots/cube/
+/screenshots/v2/
+/src/main/res/raw/doorbell.*

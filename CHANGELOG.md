@@ -2,6 +2,24 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.2.2
+
+- **DotKey acts on the first press while the screensaver shows.** The knob and touchscreen still only wake the bar, and so does the DotKey when the screen was turned off on purpose.
+
+## v1.2.1
+
+- **Doorbell sound:** plays `res/raw/doorbell` if you add a clip, otherwise the chime. It rings even with alert sounds off, and more quietly at night and in quiet hours.
+
+## v1.2.0
+
+### Redesign with Day and Night
+- **Day theme:** colours follow `binary_sensor.baeo_night`; turn **Day mode** off on the BÆOHUB page to stay dark.
+- **Four tabs:** Climate and Blinds share one page, and Climate, Lights and TV use the full width.
+- **Media:** a record-crate Library tile, a BÆOLINK switch and Unjoin all in their own colours, long-press a room for its volume, larger dials that stay up 6 seconds.
+- **Lights:** larger icons, tinted scene pills, and a tall fader in the light popup.
+- **TV:** six buttons beside Plex On Deck.
+- **Edge swipe** from the left closes a popup or goes back.
+
 ## v1.1.9
 
 ### Key map tidy

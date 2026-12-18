@@ -150,6 +150,16 @@ class PlexBrowser(
         if (at is PlexLevel.Shelves) loadShelf(at.shelf, force = true) else onLevel(at)
     }
 
+    /**
+     * The TV page's On Deck preview (v1.2.0): loads the server's sections and On Deck without
+     * opening the browser, so the knob and keys keep their TV meaning until Bae opens it.
+     */
+    fun preload(force: Boolean = false) {
+        if (!source().configured) return
+        scope.launch { loadIdentityAndSections() }
+        loadShelf(PlexShelf.ON_DECK, force)
+    }
+
     fun reopen() {
         if (clock() - closedAt >= KEEP_MS && clock() - hiddenAt >= KEEP_MS) { open(); return }
         _state.update { it.copy(open = true) }

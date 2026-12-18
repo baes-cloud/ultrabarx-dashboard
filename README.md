@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="screenshots/hero.png" alt="BÆO Bar on the Sanytron UltraBar X: Media, Lights, TV with 2:3 movie poster, and the companion VivoCube cards" width="100%">
+<img src="screenshots/hero.png" alt="BÆO Bar on the Sanytron UltraBar X: the Media page in Day colours above the Lights page in Night colours" width="100%">
 
 **A fast, native Home Assistant dashboard for the Sanytron UltraBar X modular command strip.**<br>
 Written from scratch in Kotlin and Jetpack Compose for the 1424 × 280 CoreBar, KnobKey, DotKey, SenseCube, and VivoCube.<br>
 No cloud, no WebView, no vendor lock-in.
 
 [![CI](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-v1.1.0-8CBDB5)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.2.2-8CBDB5)](CHANGELOG.md)
 ![Android 10](https://img.shields.io/badge/Android-10%20(API%2029)-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-WebSocket%20%2B%20MQTT-18BCF2?logo=homeassistant&logoColor=white)
@@ -26,7 +26,7 @@ The Sanytron UltraBar X is lovely tabletop hardware: a 7-inch 1424 × 280 Androi
 - The stock Home Assistant app requires an **admin token**, omits covers, locks, scripts, media players, and input booleans, and splits your rooms across disconnected mini-apps.
 - It keeps **SenseCube** readings trapped on the bar instead of exposing them to Home Assistant, and has no way to drive **VivoCube** cards from live home alerts, alarms, or intercom rings.
 
-**BÆO Bar** replaces the daily control surface with one cohesive, sofa-readable Sea glass Night interface that runs alongside LineOS (never replacing the HOME launcher, so the module bus stays healthy) and speaks directly to Home Assistant over one standard WebSocket plus local MQTT.
+**BÆO Bar** replaces the daily control surface with one cohesive, sofa-readable Sea glass interface, light by day and dark after sunset, that runs alongside LineOS (never replacing the HOME launcher, so the module bus stays healthy) and speaks directly to Home Assistant over one standard WebSocket plus local MQTT.
 
 |  | Stock UltraBar X apps | BÆO Bar |
 | --- | --- | --- |
@@ -37,14 +37,14 @@ The Sanytron UltraBar X is lovely tabletop hardware: a 7-inch 1424 × 280 Androi
 | Voice assistant | Cloud assistant (DashScope) | Local Home Assistant Assist push-to-talk + STT-only music search |
 | SenseCube to HA | On-bar widget only | MQTT auto-discovery (temp, humidity, lux, dB noise, radar presence, shock taps) |
 | VivoCube | Static PC-deployed widgets | Live info cube (alarms, calendar, 60 s gated intercom let-in, washer/leak alerts) |
-| Glass UI on Android 10 | Flat cards | Zero-`RenderEffect` bilinear colour field + frosted overlays + contrast-tested art blur |
+| Look | Flat dark cards | Day and Night themes that follow a Home Assistant sensor, contrast-tested in both |
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
     subgraph Bar["UltraBar X CoreBar (1424 × 280 · Android 10)"]
-        Modules["KnobKey · DotKey<br/>SenseCube"] -->|"LineOS Plugin SDK<br/>+ logcat bridge"| App["BÆO Bar<br/>(Compose · Sea glass Night)"]
+        Modules["KnobKey · DotKey<br/>SenseCube"] -->|"LineOS Plugin SDK<br/>+ logcat bridge"| App["BÆO Bar<br/>(Compose · Sea glass Day + Night)"]
         Touch["Touchscreen + Mic"] --> App
         App -->|"LVGL RGB565 .tgz<br/>:8080 upload / :7431 layers"| Cube["VivoCube<br/>(240 × 240 AMOLED)"]
     end
@@ -58,16 +58,24 @@ flowchart LR
 
 ## Features
 
-### The five pages + Apps drawer
+### Four pages, the BÆOHUB and a pinned player
 
-A single 48 dp glass pill track spans the top with a sliding accent bead. The active page takes the left two-thirds; **Now Playing** stays pinned on the right over its blurred artwork. Tapping the **BÆO** wordmark opens installed native apps; holding it for 2 seconds opens PIN-protected Settings.
+Media, Climate, Lights and TV sit in one tab strip, with **BÆOHUB** and the mic to its right. **Now Playing** stays pinned on the right third of Media; Climate, Lights and TV use the full width. Tap **BÆOHUB** for the front door, auto lights, Day mode and LineOS; hold it for 2 seconds for PIN-protected Settings. A swipe in from the left edge closes a popup or goes back a page.
+
+#### Day and Night
+| Day | Night |
+| :---: | :---: |
+| <img src="screenshots/climate.png" alt="Climate and Blinds page in Day colours" width="100%"> | <img src="screenshots/climate-night.png" alt="Climate and Blinds page in Night colours" width="100%"> |
+| <img src="screenshots/tv.png" alt="TV page in Day colours" width="100%"> | <img src="screenshots/tv-night.png" alt="TV page in Night colours" width="100%"> |
+
+Colours follow one Home Assistant sensor (`binary_sensor.baeo_night`), so the bar can change with your other screens; without it the bar stays on Day. Prefer dark all day? Turn **Day mode** off on the BÆOHUB page.
 
 #### Media & pinned Now Playing
-<img src="screenshots/media.png" alt="Media page with album-art mix shortcuts, room join chips, Library button, and pinned Now Playing" width="100%">
+<img src="screenshots/media.png" alt="Media page with the Library crate, album-art mixes, BÆOLINK switch, room chips, Unjoin all and pinned Now Playing" width="100%">
 
-- **One-tap mixes + Sets collage:** Eight full-bleed cover shortcuts with high-contrast scrims and a `N fresh` badge when new weekly picks arrive.
-- **Room chips:** Tap any room to join or drop it from the main speaker group; joined rooms highlight in sea-glass accent and display their live volume.
-- **Pinned Now Playing:** Works over blurred artwork on the right third of every page, with a single volume summary line (tap it from any page to summon the room dials) and 48 dp transport buttons.
+- **Library and one-tap mixes:** A record crate opens the full library, next to seven full-bleed mix covers.
+- **Rooms:** Tap a room to join or drop it, or long-press it for the volume dials. **BÆOLINK** toggles the speaker link and **Unjoin all** splits every room, each in its own colour so you don't hit the wrong one.
+- **Pinned Now Playing:** A single volume summary line (tap it for the room dials) and 48 dp transport buttons.
 
 #### In-app Media Browser & Voice Search
 | Library root | Sets wall (knob focus & filters) |
@@ -87,36 +95,34 @@ A single 48 dp glass pill track spans the top with a sliding accent bead. The ac
 <img src="screenshots/volume-dials.png" alt="Per-room 270-degree volume dials popup" width="100%">
 
 - Turning the KnobKey on Media (or TV when routed to the speakers) opens 270-degree room dials over the page.
-- By default the knob adjusts the whole group together; tap any joined room dial to isolate the knob to that room alone (`media_player.volume_set`, debounced), or tap an unjoined dial to join it. Hides automatically 4 seconds after the last input.
+- By default the knob adjusts the whole group together; tap any joined room dial to isolate the knob to that room alone (`media_player.volume_set`, debounced), or tap an unjoined dial to join it. Hides 6 seconds after the last input.
 
 #### Lights & adaptive Light Control Popup
 | Lights & Scenes | Long-press Light Popup |
 | :---: | :---: |
-| <img src="screenshots/lights.png" alt="Lights page with yellow lit lamps, brightness bars, deep rose All off, and scene chips" width="100%"> | <img src="screenshots/light-popup.png" alt="Long-press light popup with brightness slider, colour swatches, and white Kelvin strip" width="100%"> |
+| <img src="screenshots/lights.png" alt="Lights page with yellow lit lamps, a blush All off card, and tinted scene pills" width="100%"> | <img src="screenshots/light-popup.png" alt="Long-press light popup with a tall brightness fader, colour swatches, and white presets" width="100%"> |
 
-- **Instant sofa status:** Lit lamps glow in Sea glass yellow (`#F5D76E`) with a bottom brightness bar; `All off` sits in deep rose glass so it stands apart from normal toggles.
-- **Adaptive long-press popup:** Long-press any lamp to inspect only what that fixture actually supports (`supported_color_modes`): brightness bar, colour swatches, and warm-to-cool white temperature strip, with live KnobKey dimming.
+- **Instant sofa status:** Lit lamps get a large yellow icon and their brightness; `All off` is blush so it stands apart from the lamps. Scenes are pills tinted with their own colour, not more cards.
+- **Adaptive long-press popup:** Long-press any lamp to inspect only what that fixture actually supports (`supported_color_modes`): a tall brightness fader, colour swatches, and Candle / Warm / Soft / Day whites, with live KnobKey dimming.
 
-#### Climate & Blinds
-| Climate | Blinds |
-| :---: | :---: |
-| <img src="screenshots/climate.png" alt="Climate page with setpoint dial, inside temperature, HVAC modes, fan speeds, and balcony door status" width="100%"> | <img src="screenshots/blinds.png" alt="Blinds page with Sofa and Sheer stop rails and Open/Close all controls" width="100%"> |
+#### Climate & Blinds on one page
+<img src="screenshots/climate.png" alt="Climate setpoint dial, mode and fan controls beside the Sofa and Sheer blind stops" width="100%">
 
 - **Climate:** 270-degree setpoint gauge (16–32 °C, knob-controlled with 600 ms debounce), large tabular inside temperature, HVAC and fan mode chips, and balcony door open/shut indicator.
-- **Blinds:** Separate Sofa (blackout, inverted cover handling) and Sheer rails with 0 / 25 / 50 / 75 / 100% stops, active knob-row border, hold-to-move/stop support, and one-tap Open all / Close all.
+- **Blinds:** Separate Sofa (blackout, inverted cover handling) and Sheer rails with Shut / 25 / 50 / 75 / Open stops and one-tap Open all / Close all. Tap a side of the page to choose what the knob turns; an outline shows which.
 
-#### TV, Plex Browser & Lock Safety
-<img src="screenshots/tv-poster.png" alt="TV page with 2:3 movie poster in Now Playing, Plex Library tile, Lock/Unlock, and Auto lights" width="100%">
+#### TV, Plex & lock safety
+<img src="screenshots/tv.png" alt="TV page with six TV buttons beside Plex On Deck" width="100%">
 
-| Plex On Deck & quick library pills | Movies library (A–Z / Recent / Unwatched) |
+| Movies library (A–Z / Recently added / Unwatched) | TV show seasons and episodes |
 | :---: | :---: |
-| <img src="screenshots/plex-on-deck.png" alt="Plex browser On Deck shelves with Movies, TV, MTV, New TV, Added TV, Added Movies pills" width="100%"> | <img src="screenshots/plex-movies.png" alt="Plex Movies 2:3 poster strip with sort filters and watched badges" width="100%"> |
+| <img src="screenshots/plex-movies.png" alt="Plex Movies poster strip with sort filters and watched badges" width="100%"> | <img src="screenshots/plex-show.png" alt="Plex show with a season chip and episode cards" width="100%"> |
 
-| TV Show seasons & 16:9 episode stills | Live typed + voice Plex search |
+| Typed and voice Plex search | BÆOHUB: lock, auto lights, Day mode |
 | :---: | :---: |
-| <img src="screenshots/plex-show.png" alt="Plex show drill-down with Season chips and 16:9 episode cards" width="100%"> | <img src="screenshots/plex-search.png" alt="Plex search grouped into Movies and Episodes" width="100%"> |
+| <img src="screenshots/plex-search.png" alt="Plex search grouped into Movies and Episodes" width="100%"> | <img src="screenshots/apps.png" alt="BÆOHUB page with Locked, hold to Unlock, Auto lights, Day mode and LineOS" width="100%"> |
 
-- **Full in-bar Plex Browser:** Tap **Plex Library** (or long-press **Plex**) on the TV tab to browse **On Deck**, **New TV**, **Added TV**, **Added Movies**, and auto-discovered **Movies / TV / MTV** libraries without leaving the bar or hiding Now Playing.
+- **Full in-bar Plex Browser:** **On Deck** is right there on the TV tab. Tap **Library** (or hold **Plex**) for your auto-discovered libraries, or **Search** to type or talk.
 - **Cold-TV playback:** One tap on any film or episode wakes a sleeping Android TV / Google TV over `androidtv_remote`, fires CEC One Touch Play, and launches Plex's `VIEW` deep link straight into the item at its resume point (or falls back to HA `media_player.play_media`).
 - **Automatic 2:3 video posters:** When the main speaker is playing TV audio and Plex or Cast reports an active film or episode, Now Playing (and the screensaver) automatically switches to the video player with a 2:3 poster, app/season-episode subtitle, and redirected play/pause/skip controls.
 - **Lock-only quick tap, hold to unlock:** Tapping **Lock** locks the door immediately. **Unlock** requires a deliberate 1.5-second on-screen press-and-hold with deep crimson fill feedback, and is never bound to any hardware key.
@@ -134,11 +140,12 @@ A single 48 dp glass pill track spans the top with a sliding accent bead. The ac
 | :---: | :---: |
 | <img src="screenshots/doorbell.png" alt="Doorbell overlay with camera view and hold-to-let-in" width="100%"> | <img src="screenshots/work-alarm.png" alt="Work alarm ringing overlay with Snooze and Hold to Stop" width="100%"> |
 
-| Local Assist push-to-talk | Installed native Apps drawer |
+| Local Assist push-to-talk | Voice search |
 | :---: | :---: |
-| <img src="screenshots/voice.png" alt="Push-to-talk local Assist voice card" width="100%"> | <img src="screenshots/apps.png" alt="Installed native apps launcher" width="100%"> |
+| <img src="screenshots/voice.png" alt="Push-to-talk local Assist voice card" width="100%"> | <img src="screenshots/voice-search.png" alt="Voice search listening" width="100%"> |
 
-- **Screensaver:** Activates after 3 minutes idle (configurable) and resets the page back to Media. Uses Manrope 300 tabular numerals, date, outside temperature, door/washer status, and large Now Playing art. Any waking touch or turn is swallowed so nothing underneath fires by accident.
+- **Screensaver:** Activates after 3 minutes idle (configurable) and resets the page back to Media. Uses Manrope 300 tabular numerals, date, outside temperature, door/washer status, and large Now Playing art. A waking touch, knob turn or knob push is swallowed so nothing underneath fires by accident; DotKey presses act straight away, because what they do doesn't depend on the screen.
+- **Doorbell sound:** The bar rings even with other alert sounds off, and more quietly at night and in quiet hours. Add your own clip as `src/main/res/raw/doorbell.ogg` before building, or keep the built-in chime.
 - **Prioritised alerts:** Water leak, intruder, intercom doorbell (refreshes camera proxy every 2 s, tap to toggle entrance/front-door camera, hold to let in), lock jammed, door left unlocked, and washer done.
 - **Local Assist voice:** Streams 16 kHz PCM16 audio over the HA WebSocket strictly to your chosen local pipeline (refusing silent fallback to cloud pipelines).
 
@@ -171,7 +178,7 @@ The 2-inch 240 × 240 AMOLED **VivoCube** runs as a companion glanceable info cu
 | **DotKey small top** | Toggle aircon (`script.long_aircon`) · **Double:** toggle mirror ball · **Hold:** push-to-talk local Assist (voice search inside Media & Plex browsers; toggles aircon when push-to-talk is off) |
 | **DotKey small bottom** | Cycle lighting scenes (downlight-safe) · **Double:** lights off outside the Club · **Hold:** All lights off |
 | **SenseCube tap / ×2** | Bind `baeo.wake` (single tap: wake to Media) and `baeo.screen_off` (double tap: black screen, modules stay live) in UltraWorkSpace |
-| **BÆO wordmark** | **Tap:** Apps drawer · **Hold 2 s:** PIN-protected Settings |
+| **BÆOHUB** | **Tap:** lock, auto lights, Day mode, LineOS · **Hold 2 s:** PIN-protected Settings |
 
 ---
 
@@ -261,7 +268,7 @@ src/main/java/cloud/baes/ultrabar/
 <details>
 <summary><b>Testing & screenshot verification</b></summary>
 
-- **328 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
+- **377 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
   - `BackdropTest` and `ArtBlurTest` mathematically enforce >= 4.5:1 text contrast over the brightest pixel of every backdrop tint, >= 7.0:1 AAA on crimson/mist alert cards and the Apps BÆO halo dot, and warm-hue clamping so orange posters never blur caramel-brown.
   - `SettingsSecurityTest` verifies LAN-only HTTP policy for HA and Plex, host-change token/password wiping, and salted PIN hashing/lockout.
   - `PlexBrowserTest` verifies Astrion-compatible URL/deep-link generation, `/library/sections` / On Deck / `/hubs/search` parsing, show season auto-selection, cold-TV wake + CEC + Plex deep link, and `play_media` fallback.

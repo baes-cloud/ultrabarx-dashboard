@@ -144,16 +144,16 @@ fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = M
     val p = LocalPalette.current
     val room = ui.volumeRoom?.let { E.ROOMS.getOrNull(it) }
     Column(
-        modifier.clip(Round16).background(Color(0xFF20272C)).border(1.dp, p.line, Round16)
+        modifier.clip(Round16).background(p.surface)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt("VOLUME", T.label(12.sp, FontWeight.ExtraBold).copy(letterSpacing = 0.14.em), p.accent)
-            Txt(if (room == null) "Knob: whole group · drag any dial left/right or tap for knob"
-                else "Knob: ${room.name} only · drag any dial or tap again for group",
-                T.body(13.sp), p.mute, Modifier.weight(1f))
+            Txt(if (room == null) "Drag a dial to set it · tap one to put it on the knob · knob: whole group"
+                else "Drag a dial to set it · knob: ${room.short} only (tap it again for the group)",
+                T.body(13.sp), p.mute, Modifier.weight(1f), minSize = 11.sp)
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             E.ROOMS.forEachIndexed { i, r ->
@@ -190,13 +190,13 @@ fun VolumePopup(e: EntityMap, ui: UiState, c: Controller, modifier: Modifier = M
                 ) {
                     VolumeDial(pct, Modifier.weight(1f).padding(top = 2.dp),
                         selected = sel, dimmed = !joined)
-                    Txt(r.name, T.label(15.sp), if (joined) p.ink else p.mute)
-                    if (sel) {
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 8.dp, vertical = 1.dp)) {
-                            Txt("knob: this room", T.label(11.sp), p.onAccent)
-                        }
-                    } else {
-                        Txt(if (!joined) "not grouped · drag" else "drag · tap for knob", T.body(12.sp), p.mute)
+                    // One line per zone (Bae, 2026-12-18): the name, big; the knob's room gets an accent pill.
+                    Box(
+                        Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50))
+                            .background(if (sel) p.accent else androidx.compose.ui.graphics.Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 1.dp),
+                    ) {
+                        Txt(r.short, T.label(20.sp, FontWeight.Bold), when { sel -> p.onAccent; joined -> p.ink; else -> p.mute }, minSize = 15.sp)
                     }
                 }
             }

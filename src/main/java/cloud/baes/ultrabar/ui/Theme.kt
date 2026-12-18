@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -39,47 +40,72 @@ data class Palette(
 )
 
 /**
- * Sea glass Day. Not used since 2026-12-11: Bae wants the bar dark only, so [BarScreen] always
- * uses [Night]. Kept so a Day option is one line away if that ever changes.
+ * Sea glass Day, straight from the design system tokens (tokens.json, 2026-11-06). Used while
+ * binary_sensor.baeo_night is off, like the TV and Hub screens (v1.2.0; Settings can pin Night).
  */
 val Day = Palette(
     night = false,
     bg = Color(0xFFB3CCC2), surface = Color(0xFFFFFFFF), raised = Color(0xFFE3ECE8), line = Color(0xFF9DB8AD), well = Color(0xFF2F3E4C),
     ink = Color(0xFF121E24), mute = Color(0xFF33444A),
-    accent = Color(0xFF1F4F48), onAccent = Color(0xFFFFFFFF), selected = Color(0xFF335A54),
+    accent = Color(0xFF1F4F48), onAccent = Color(0xFFFFFFFF), selected = Color(0xFF335A54), onSelected = Color(0xFFFFFFFF),
     harbour = Color(0xFF2A4F5F), rose = Color(0xFF7A2E43),
     blush = Color(0xFFE3ACA4), onBlush = Color(0xFF3E1C26), mist = Color(0xFF8FB3A2), sea = Color(0xFF5E948C), apple = Color(0xFFD8DC8A),
     ok = Color(0xFF1F4F48), warn = Color(0xFF574805), bad = Color(0xFF8E1F31),
-    lightOn = Color(0xFFF2C744), onLightOn = Color(0xFF121E24),
-    glass = Color(0x8CFFFFFF), glassHi = Color(0xB3FFFFFF), edge = Color(0x2E121E24), offFill = Color(0xFF7A2E43),
+    lightOn = Color(0xFFF2C744), onLightOn = Color(0xFF2E2700),
+    glass = Color(0xFFFFFFFF), glassHi = Color(0xFFE3ECE8), edge = Color(0x2E121E24), offFill = Color(0xFFFFFFFF),
 )
 
-/** Sea glass Night: calm mineral graphite aligned with BÆO HOMO and Astrion remotes. */
+/** Sea glass Night, straight from the design system tokens: graphite, never navy or forest. */
 val Night = Palette(
     night = true,
-    bg = Color(0xFF161B1F), surface = Color(0xFF22292E), raised = Color(0xFF2E373E), line = Color(0xFF3A454D), well = Color(0xFF13171A),
+    bg = Color(0xFF1E2326), surface = Color(0xFF293034), raised = Color(0xFF333B40), line = Color(0xFF3F494E), well = Color(0xFF161A1D),
     ink = Color(0xFFEDF2EF), mute = Color(0xFFA7B4B1),
-    accent = Color(0xFF8CBDB5), onAccent = Color(0xFF12201E), selected = Color(0xFF476964), onSelected = Color(0xFFEDF2EF),
+    accent = Color(0xFF8CBDB5), onAccent = Color(0xFF12201E), selected = Color(0xFF4F726D), onSelected = Color(0xFFEDF2EF),
     harbour = Color(0xFF8FB3C2), rose = Color(0xFFEAC3BD),
-    blush = Color(0xFFE6BCB6), onBlush = Color(0xFF3E1C26), mist = Color(0xFFA3BBAE), sea = Color(0xFF8CBDB5), apple = Color(0xFFD3D69A),
+    blush = Color(0xFFE6BCB6), onBlush = Color(0xFF4A2430), mist = Color(0xFFA3BBAE), sea = Color(0xFF6E9E97), apple = Color(0xFFD3D69A),
     ok = Color(0xFF8CBDB5), warn = Color(0xFFF5D76E), bad = Color(0xFFFF9AA5),
-    lightOn = Color(0xFFF5D76E), onLightOn = Color(0xFF2E2700),
-    glass = Color(0xFF22292E), glassHi = Color(0xFF2E373E), edge = Color(0x24FFFFFF), offFill = Color(0xFF262226),
+    lightOn = Color(0xFFF5D76E), onLightOn = Color(0xFF3A3208),
+    glass = Color(0xFF293034), glassHi = Color(0xFF333B40), edge = Color(0x24FFFFFF), offFill = Color(0xFF293034),
 )
+
+/** Day or Night: Night when [baeoNight] is on, or always when [nightOnly] (the Settings pin). */
+fun paletteFor(baeoNight: Boolean, nightOnly: Boolean): Palette = if (baeoNight || nightOnly) Night else Day
 
 /** Manrope for everything, numerals included (800 readings, 300 big clock), tabular figures. */
 val Manrope = FontFamily(
     Font(R.font.manrope_300, FontWeight.Light),
     Font(R.font.manrope_400, FontWeight.Normal),
+    Font(R.font.manrope_500, FontWeight.Medium),
     Font(R.font.manrope_600, FontWeight.SemiBold),
+    Font(R.font.manrope_700, FontWeight.Bold),
     Font(R.font.manrope_800, FontWeight.ExtraBold),
 )
 
-/** Syne only for the BÆOHUB wordmark (800 bold prefix + 400 thin spaced suffix). */
+/** Syne: the BÆOHUB wordmark (700 prefix + 400 suffix, as the Astrion remotes) and big letters. */
 val Syne = FontFamily(
     Font(R.font.syne_400, FontWeight.Normal),
+    Font(R.font.syne_700, FontWeight.Bold),
     Font(R.font.syne_800, FontWeight.ExtraBold),
 )
+
+private const val BAEO = "BÆO"
+
+/**
+ * The Astrion remote's baeoWordmark() (ui/PageName.kt), letter for letter: caps, "BÆO" in Syne
+ * Bold, the rest in Syne Regular, one run of text tracked [WordmarkTracking]. Design system:
+ * "set the name Bæo in Syne 700".
+ */
+fun baeoWordmark(name: String): androidx.compose.ui.text.AnnotatedString {
+    val caps = name.uppercase()
+    val prefix = if (caps.startsWith(BAEO)) BAEO.length else 0
+    return androidx.compose.ui.text.buildAnnotatedString {
+        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(caps.take(prefix)) }
+        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Normal)) { append(caps.drop(prefix)) }
+    }
+}
+
+/** The Astrion wordmark tracking (7 px at 22 px = 0.318 em). */
+val WordmarkTracking = 0.318.em
 
 object T {
     private const val TNUM = "tnum"
@@ -97,9 +123,12 @@ object T {
         letterSpacing = (-0.02).em, fontFeatureSettings = TNUM, lineHeight = size,
     )
     fun headline(size: TextUnit = 18.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.02).em)
-    fun wordmark(size: TextUnit = 16.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = 0.22.em)
-    /** Spaced thin suffix ("HUB") matching the Astrion BÆOREMOTE and phone widget BÆOHOMO nameplates. */
-    fun wordmarkSuffix(size: TextUnit = 16.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = 0.28.em)
+    /** Astrion's typography.wordmark: Syne, 16 sp on the remote, tracked 0.318 em. Use with [baeoWordmark]. */
+    fun wordmark(size: TextUnit = 16.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = WordmarkTracking)
+    /** Small uppercase eyebrow (SCENES, MODE, BLINDS), as on the Astrion pages. */
+    fun eyebrow(size: TextUnit = 13.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = 0.14.em)
+    /** Astrion's big light/volume percentage: Manrope Light. */
+    fun bigLight(size: TextUnit) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Light, fontSize = size, fontFeatureSettings = TNUM, lineHeight = size)
 }
 
 val LocalPalette = staticCompositionLocalOf { Night }
