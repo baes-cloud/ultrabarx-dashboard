@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="screenshots/hero.png" alt="BÆO Bar on the Sanytron UltraBar X: the Media page in Day colours above the Lights page in Night colours" width="100%">
+# BæoHub
+
+<img src="screenshots/hero.png" alt="BæoHub on the Sanytron UltraBar X: the Media page in Day colours above the Lights page in Night colours" width="100%">
 
 **A fast, native Home Assistant dashboard for the Sanytron UltraBar X modular command strip.**<br>
 Written from scratch in Kotlin and Jetpack Compose for the 1424 × 280 CoreBar, KnobKey, DotKey, SenseCube, and VivoCube.<br>
@@ -26,9 +28,9 @@ The Sanytron UltraBar X is lovely tabletop hardware: a 7-inch 1424 × 280 Androi
 - The stock Home Assistant app requires an **admin token**, omits covers, locks, scripts, media players, and input booleans, and splits your rooms across disconnected mini-apps.
 - It keeps **SenseCube** readings trapped on the bar instead of exposing them to Home Assistant, and has no way to drive **VivoCube** cards from live home alerts, alarms, or intercom rings.
 
-**BÆO Bar** replaces the daily control surface with one cohesive, sofa-readable Sea glass interface, light by day and dark after sunset, that runs alongside LineOS (never replacing the HOME launcher, so the module bus stays healthy) and speaks directly to Home Assistant over one standard WebSocket plus local MQTT.
+**BæoHub** replaces the daily control surface with one cohesive, sofa-readable Sea glass interface, light by day and dark after sunset, that runs alongside LineOS (never replacing the HOME launcher, so the module bus stays healthy) and speaks directly to Home Assistant over one standard WebSocket plus local MQTT.
 
-|  | Stock UltraBar X apps | BÆO Bar |
+|  | Stock UltraBar X apps | BæoHub |
 | --- | --- | --- |
 | Home Assistant auth | Admin token required for stock HA app | Non-admin local-only user, runtime-only token |
 | Media & multi-room | Separate Sonos / MA Mate apps | Pinned Now Playing, one-tap mixes, room volume dials, full in-app Media Browser |
@@ -44,7 +46,7 @@ The Sanytron UltraBar X is lovely tabletop hardware: a 7-inch 1424 × 280 Androi
 ```mermaid
 flowchart LR
     subgraph Bar["UltraBar X CoreBar (1424 × 280 · Android 10)"]
-        Modules["KnobKey · DotKey<br/>SenseCube"] -->|"LineOS Plugin SDK<br/>+ logcat bridge"| App["BÆO Bar<br/>(Compose · Sea glass Day + Night)"]
+        Modules["KnobKey · DotKey<br/>SenseCube"] -->|"LineOS Plugin SDK<br/>+ logcat bridge"| App["BæoHub<br/>(Compose · Sea glass Day + Night)"]
         Touch["Touchscreen + Mic"] --> App
         App -->|"LVGL RGB565 .tgz<br/>:8080 upload / :7431 layers"| Cube["VivoCube<br/>(240 × 240 AMOLED)"]
     end

@@ -44,7 +44,7 @@ No Windows machine is required for pairing, module OTA updates, or installing ap
 - Community alternative: [UltraWorkspaceMac](https://github.com/DeNoronha/UltraWorkspaceMac) (native macOS client for discovery, pairing, modules, VivoCube, and app installation over Wi-Fi).
 - CrossOver / Whisky can also run the Windows release using the Wine notes above.
 
-## Installing BÆO Bar
+## Installing BæoHub
 
 1. Build the release APK:
    ```bash

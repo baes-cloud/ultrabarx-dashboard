@@ -1,6 +1,6 @@
 # Architecture & Hardware Notes
 
-This document explains how **BÆO Bar** runs on the Sanytron UltraBar X CoreBar, how it bridges gaps in the LineOS plugin SDK, how it achieves glass-style rendering on Android 10 without `RenderEffect`, and how the security model keeps credentials and physical entry safe.
+This document explains how **BæoHub** runs on the Sanytron UltraBar X CoreBar, how it bridges gaps in the LineOS plugin SDK, how it achieves glass-style rendering on Android 10 without `RenderEffect`, and how the security model keeps credentials and physical entry safe.
 
 ## Why a standalone plugin app (and NOT a HOME launcher)
 
@@ -8,7 +8,7 @@ The UltraBar X CoreBar runs **Android 10 (API 29)** under Sanytron's LineOS laun
 
 Two hardware realities shape the entire architecture:
 
-1. **Never replace the Android HOME launcher.** The QuantumLink module CAN bus only starts from LineOS's own `HomeActivity`. Making a third-party app the default launcher leaves the magnetic modules unresponsive after boot or updates. Instead, BÆO Bar declares an exported LineOS plugin service (`plugin/PluginService.kt`, using `com.github.Qinkunex:ultrabarx-integration-sdk:1.1.1`). LineOS auto-starts the service at boot, and the service brings `MainActivity` forward (requiring `SYSTEM_ALERT_WINDOW`).
+1. **Never replace the Android HOME launcher.** The QuantumLink module CAN bus only starts from LineOS's own `HomeActivity`. Making a third-party app the default launcher leaves the magnetic modules unresponsive after boot or updates. Instead, BæoHub declares an exported LineOS plugin service (`plugin/PluginService.kt`, using `com.github.Qinkunex:ultrabarx-integration-sdk:1.1.1`). LineOS auto-starts the service at boot, and the service brings `MainActivity` forward (requiring `SYSTEM_ALERT_WINDOW`).
 2. **Touch is slow and the strip is 280 dp tall.** Every interactive target is sized for a finger at coffee-table distance (48 dp tabs and transport controls, 77 to 107 dp tiles, no ripples that add perceived lag), with all navigation designed around horizontal layouts and physical KnobKey/DotKey muscle memory.
 
 ## Module event pipeline & LineOS log bridge

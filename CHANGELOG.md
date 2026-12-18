@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
+All notable changes to **UltraBar X Dashboard (BæoHub)**.
 
 ## v1.3.1
 
