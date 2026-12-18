@@ -19,8 +19,8 @@ android {
         // The CoreBar runs Android 10 (API 29). Targeting 29 keeps behaviour identical on the
         // bar and an API 29 emulator, and avoids foreground-service-type rules from API 34.
         targetSdk = 29
-        versionCode = 12
-        versionName = "1.2.2"
+        versionCode = 13
+        versionName = "1.2.3"
         // No HA URL or token here, ever. Both are entered on the device at runtime.
     }
 

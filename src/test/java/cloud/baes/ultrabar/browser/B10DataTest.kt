@@ -101,6 +101,21 @@ class B10DataTest {
         assertFalse(MaRooms.complete(MaRooms.resolve(states.take(3))))
     }
 
+    @Test fun roomsResolveWhenSonosPlaysItsOwnSourceAndTypeIsUnknown() {
+        // As seen 2026-12-18 on MA 2.11: Sonos rooms are type "unknown", and Club's app_id is the album it plays outside MA.
+        val states = listOf(
+            st("media_player.club_2", "Club", "The Annual 2026 (AU) Disc 1", "playing", "unknown"), st("media_player.club", "Club", null, "playing", null),
+            st("media_player.living_room", "Living Room", "music_assistant", type = "unknown"),
+            st("media_player.unnamed_room_7", "Bedroom", "music_assistant", type = "unknown"), st("media_player.bedroom_6", "Bedroom", null, "off", "group"),
+            st("media_player.bathroom_2", "Office", "music_assistant", type = "unknown"), st("media_player.play_2", "Bathroom", "music_assistant"),
+            st("media_player.hue_music_area", "Bathroom", "music_assistant", type = "light"),
+        )
+        assertEquals(
+            listOf("media_player.club_2", "media_player.living_room", "media_player.unnamed_room_7", "media_player.play_2", "media_player.bathroom_2"),
+            MaRooms.resolve(states).map { it.entity },
+        )
+    }
+
     @Test fun thumbnailSampleSizeAndCacheKey() {
         assertEquals(2, Thumbs.sampleSize(500, 500, 132, 132)) // 500 -> 250, then scaled to 132
         assertEquals(1, Thumbs.sampleSize(320, 180, 234, 132))

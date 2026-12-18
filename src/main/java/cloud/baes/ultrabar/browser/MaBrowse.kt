@@ -121,18 +121,24 @@ object ArtUrls {
 data class MaRoom(val name: String, val entity: String?)
 
 /**
- * The MA player for each room, found by friendly name + `app_id: music_assistant` (+ `mass_player_type: player`),
- * never by slug: the ids are messy (Office = `media_player.bathroom_2`, Bedroom = `media_player.unnamed_room_7`)
- * and change when MA reloads its Sonos provider. Bathroom is not in MA (2026-12-12).
+ * The MA player for each room, found by friendly name + the `mass_player_type` attribute only
+ * Music Assistant sets, never by slug: the ids are messy (Office = `media_player.bathroom_2`)
+ * and change when MA reloads its Sonos provider. `app_id` can't identify them: while a speaker
+ * plays from outside MA it holds that source's name ("The Annual 2026"). MA 2.11 reports Sonos
+ * rooms as type "unknown" (2026-12-18), so only groups and lights are ruled out.
  */
 object MaRooms {
     val NAMES = listOf("Club", "Living Room", "Bedroom", "Bathroom", "Office")
     /** Seen 2026-12-12; only used to subscribe to their states, never trusted for the mapping. */
     val CANDIDATES get() = cloud.baes.ultrabar.core.E.MA_PLAYERS
 
-    fun isMaPlayer(s: EntityState): Boolean =
-        s.entityId.startsWith("media_player.") && s.attrString("app_id") == "music_assistant" &&
-            (s.attrString("mass_player_type") ?: "player") == "player" && s.state != "unavailable"
+    private val NOT_A_ROOM = setOf("group", "light")
+
+    fun isMaPlayer(s: EntityState): Boolean {
+        if (!s.entityId.startsWith("media_player.") || s.state == "unavailable") return false
+        val type = s.attrString("mass_player_type") ?: return s.attrString("app_id") == "music_assistant"
+        return type !in NOT_A_ROOM
+    }
 
     fun resolve(states: Collection<EntityState>): List<MaRoom> {
         val ma = states.filter(::isMaPlayer)

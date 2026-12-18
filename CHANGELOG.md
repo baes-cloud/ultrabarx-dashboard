@@ -2,6 +2,10 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.2.3
+
+- **"Club isn't in Music Assistant" fixed:** rooms are now recognised by `mass_player_type`. Music Assistant 2.11 reports Sonos rooms as type `unknown`, and `app_id` holds the album name while a speaker plays from outside Music Assistant, so the old check missed them.
+
 ## v1.2.2
 
 - **DotKey acts on the first press while the screensaver shows.** The knob and touchscreen still only wake the bar, and so does the DotKey when the screen was turned off on purpose.

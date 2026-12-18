@@ -7,7 +7,7 @@ Written from scratch in Kotlin and Jetpack Compose for the 1424 × 280 CoreBar, 
 No cloud, no WebView, no vendor lock-in.
 
 [![CI](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/baes-cloud/ultrabarx-dashboard/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-v1.2.2-8CBDB5)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.2.3-8CBDB5)](CHANGELOG.md)
 ![Android 10](https://img.shields.io/badge/Android-10%20(API%2029)-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-WebSocket%20%2B%20MQTT-18BCF2?logo=homeassistant&logoColor=white)
@@ -268,7 +268,7 @@ src/main/java/cloud/baes/ultrabar/
 <details>
 <summary><b>Testing & screenshot verification</b></summary>
 
-- **377 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
+- **378 automated unit, Robolectric, Compose, and WCAG contrast tests** (`./gradlew testDebugUnitTest`):
   - `BackdropTest` and `ArtBlurTest` mathematically enforce >= 4.5:1 text contrast over the brightest pixel of every backdrop tint, >= 7.0:1 AAA on crimson/mist alert cards and the Apps BÆO halo dot, and warm-hue clamping so orange posters never blur caramel-brown.
   - `SettingsSecurityTest` verifies LAN-only HTTP policy for HA and Plex, host-change token/password wiping, and salted PIN hashing/lockout.
   - `PlexBrowserTest` verifies Astrion-compatible URL/deep-link generation, `/library/sections` / On Deck / `/hubs/search` parsing, show season auto-selection, cold-TV wake + CEC + Plex deep link, and `play_media` fallback.
