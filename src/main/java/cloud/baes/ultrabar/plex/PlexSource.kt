@@ -108,7 +108,7 @@ object DemoPlexSource : PlexSource {
         PlexEntry("m2", "movie", "Blade Runner 2049", "2017", "/demo/plex/br2049", watched = true),
         PlexEntry("m3", "movie", "Dune", "1984", "/demo/plex/dune1984", watched = false),
         PlexEntry("m4", "movie", "Dune: Part One", "2021", "/demo/plex/dune1", watched = true),
-        PlexEntry("m5", "movie", "Dune: Part Two", "2024", "/demo/plex/dune2", watched = false, resume = true),
+        PlexEntry("m5", "movie", "Dune: Part Two", "2024", "/demo/plex/dune2", watched = false, resume = true, progress = 0.6f),
         PlexEntry("m6", "movie", "Interstellar", "2014", "/demo/plex/interstellar", watched = true),
         PlexEntry("m7", "movie", "Mad Max: Fury Road", "2015", "/demo/plex/madmax", watched = false),
         PlexEntry("m8", "movie", "Spirited Away", "2001", "/demo/plex/spirited", watched = true),
@@ -161,8 +161,8 @@ object DemoPlexSource : PlexSource {
     )
 
     private val onDeckItems = listOf(
-        PlexEntry("m5", "movie", "Dune: Part Two", "2024", "/demo/plex/dune2", watched = false, resume = true),
-        PlexEntry("e103", "episode", "3 Body Problem", "S1E3", "/demo/plex/3body", watched = false, resume = true, badge = "S1E3"),
+        PlexEntry("m5", "movie", "Dune: Part Two", "2024", "/demo/plex/dune2", watched = false, resume = true, progress = 0.6f),
+        PlexEntry("e103", "episode", "3 Body Problem", "S1E3", "/demo/plex/3body", watched = false, resume = true, badge = "S1E3", progress = 0.3f),
         PlexEntry("e311", "episode", "Severance", "S2E1", "/demo/plex/severance", watched = true, resume = true, badge = "S2E1"),
         PlexEntry("m7", "movie", "Mad Max: Fury Road", "2015", "/demo/plex/madmax", watched = false),
         PlexEntry("m9", "movie", "The Grand Budapest Hotel", "2014", "/demo/plex/budapest", watched = false),

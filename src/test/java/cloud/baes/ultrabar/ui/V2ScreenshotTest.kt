@@ -77,6 +77,23 @@ abstract class V2Shots(private val night: Boolean) : BrowserShotBase() {
     @Test fun doorbell() = both("12_alert_doorbell") { ha.setAt(E.DOORBELL, "2026-12-10T12:13:00+00:00", fixedNow - 5_000, "event_type" to "ring"); c.evaluateAlerts() }
     @Test fun washer() = both("13_alert_washer") { ha.setAt(E.WASHER_DONE, "on", fixedNow - 45_000); c.evaluateAlerts() }
     @Test fun leak() = both("14_alert_leak") { ha.setAt(E.LEAK, "on", fixedNow - 30_000); c.evaluateAlerts() }
+    @Test fun upNext() = both("16_up_next") {
+        ha.set(E.PLAYER, "playing", "media_title" to "Slow Tide 8", "media_artist" to "Demo Artist", "queue_position" to 8, "volume_level" to 0.32)
+        c.toggleQueue()
+    }
+    @Test fun volumeClub() = both("17_volume_club") { c.onModuleEvent(ModuleEvent.Rotate(+1)) }
+    @Test fun climateBalcony() = both("18_climate_off_balcony") {
+        ha.set(E.CLIMATE, "off", "temperature" to 22.0, "current_temperature" to 19.5, "fan_mode" to "low")
+        ha.set(E.BALCONY_DOOR, "on"); c.selectPage(Page.CLIMATE)
+    }
+    private fun houseItems(json: String) {
+        val o = kotlinx.serialization.json.Json.parseToJsonElement(json)
+        ha.set(E.HOUSE_STATUS, "warn", "items" to o)
+    }
+    @Test fun houseLine() = both("19_house_line") { houseItems("""[{"level":"warn","text":"ha backup: location missing"},{"level":"info","text":"pi400: 9 updates"}]"""); c.selectPage(Page.LIGHTS) }
+    @Test fun houseFault() = both("20_house_fault") { houseItems("""[{"level":"bad","text":"music assistant down"}]"""); c.selectPage(Page.TV) }
+    @Test fun feedback() = both("21_feedback") { c.selectPage(Page.TV); c.toast("Turning Club TV off") }
+    @Test fun feedbackFailed() = both("22_feedback_failed") { c.selectPage(Page.TV); c.toast("Didn't work: Turn off Club TV (HA offline)") }
     @Test fun screensaver() = both("15_screensaver") { c.startScreensaver() }
 }
 

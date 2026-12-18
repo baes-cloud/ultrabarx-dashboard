@@ -25,13 +25,15 @@ LineOS logcat (READ_LOGS)          ──► LogcatReader  ──► BarLog ─�
   - Because SenseCube taps are intercepted by LineOS, the app exposes two plugin actions (`baeo.wake` and `baeo.screen_off`) that can be bound to SenseCube tap slots in UltraWorkSpace.
   - SenseCube's front status light is driven by the cube's own firmware and has no Android SDK API.
 
-## Zero-`RenderEffect` Glass UI on Android 10
+## Drawing the pages (`ui/`)
 
-Android 10 lacks `RenderEffect` for real-time GPU backdrop blur. Running software Gaussian blur per frame on a wide 1424 x 280 strip would drop frames and heat up the bar. Instead, the B12/B13 visual system uses two cheap pre-rendered bitmap tricks:
+Since v1.3.0 every page is flat and placed directly on the 1424 x 280 canvas, so nothing depends on `RenderEffect` (missing on Android 10) and nothing is blurred per frame.
 
-1. **Quarter-scale colour field (`ui/Backdrop.kt`):** Renders a smooth mesh of deep Sea glass greens (`#214739`, `#1E3F33`), teal (`#1E4842`), dusky rose on the right (`#52253A`), and a softer album-art-derived glow into a **356 x 70** bitmap once per tint change, stretched bilinearly and crossfaded over 900 ms in the draw phase only (zero recompositions).
-2. **Instant frosted overlays (`Modifier.frost`):** Any popup covering a page (Light control, Volume dials, Voice Assist, Settings, PIN pad) draws its exact root-aligned slice of that pre-rendered colour-field bitmap under a semi-transparent tint. It reads like frosted glass for the cost of one bitmap draw.
-3. **Blurred album art (`ui/ArtBlur.kt`):** Shrinks artwork to 48 px, runs a 3-pass sliding-window box blur, saturates, darkens, and blends 70/30 into the Night well. Both `BackdropTest` and `ArtBlurTest` enforce WCAG contrast bounds (>= 4.5:1 for ink and muted text over the brightest possible pixel of every tint and pure-white/yellow/cyan artwork) as unit tests.
+1. **Fixed grid (`Modifier.at(x, y, w, h)` in `Components.kt`):** the bar has one screen size, so positions are exact and headless renders match the device pixel for pixel.
+2. **Shared parts:** raised plates, dug-out wells and segmented rows live in `Components.kt`; text styles and Day / Night colours in `Theme.kt`; every icon is drawn in `BarIcons.kt`.
+3. **Status line (`core/HouseLine.kt`, `ui/HouseLineView.kt`):** pure rules pick and order the messages, the view types them out and gives way to key feedback.
+
+`Backdrop.kt` and `ArtBlur.kt` hold the colour and contrast rules from the earlier frosted look. They are kept for their unit tests, and nothing is drawn with them now.
 
 ## Home Assistant client & resilience (`ha/`)
 
@@ -39,7 +41,7 @@ Android 10 lacks `RenderEffect` for real-time GPU backdrop blur. Running softwar
 
 - **Epoch-matched callbacks:** An inline OkHttp `onFailure` before `newWebSocket` returns cannot wedge the connection state in `CONNECTING` forever, and stale socket callbacks are ignored.
 - **Seed-wins cache:** The disk entity cache fills initial gaps before HA responds, and never overwrites live state once seeded.
-- **No silent replay:** Calls made while offline fail immediately with a toast rather than firing unexpectedly later when Wi-Fi returns.
+- **No silent replay:** Calls made while offline fail immediately with a message rather than firing unexpectedly later when Wi-Fi returns.
 
 ## Media browser & 5-step artwork chain (`browser/`)
 

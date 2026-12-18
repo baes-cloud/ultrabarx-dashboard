@@ -6,34 +6,21 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.E
 import cloud.baes.ultrabar.core.LIGHT_SWATCHES
@@ -52,20 +39,16 @@ private val WARM_PRESETS = listOf(
     Triple("Soft", 3500, Color(0xFFFFF2DD)),
     Triple("Day", 5000, Color(0xFFE1EEFF)),
 )
-private val LightPill = RoundedCornerShape(50)
 
 /**
- * Long press on a lamp tile: the light's own card, in the Astrion remote's light sheet style
- * (v1.2.0; Bae didn't like the wide horizontal slider). Left: a tall rounded brightness bar that
- * fills yellow from the bottom (drag or tap anywhere on it), with faint quarter marks. Then the
- * name, the level in big Manrope Light and a "Turn off" pill with a light dot. Right: colour
- * discs and white presets, only what the light supports ([cloud.baes.ultrabar.core.LightCaps]).
- * Opening it sends nothing; the round X (or a left-edge swipe, another page, knob hold or the
- * screensaver) closes it. While it shows the knob moves this light's brightness and pushing it
- * toggles the lamp.
+ * Long press on a lamp: the light on its own. Left, straight on the page: a tall brightness well that
+ * fills yellow (drag or tap), the name, the level and the on/off pill. Right: a panel with colours
+ * and whites, only when the light has them ([cloud.baes.ultrabar.core.LightCaps]). Opening it sends
+ * nothing; the round X (or a left-edge swipe, another page, knob hold or the screensaver) closes it.
+ * While it shows, the knob moves this light's brightness and pushing it toggles the lamp.
  */
 @Composable
-fun LightPopup(i: Int, e: EntityMap, ui: UiState, c: Controller, modifier: Modifier) {
+fun LightPopup(i: Int, e: EntityMap, ui: UiState, c: Controller) {
     val p = LocalPalette.current
     val lamp = E.LAMPS[i]
     val st = e[lamp.light]
@@ -77,122 +60,65 @@ fun LightPopup(i: Int, e: EntityMap, ui: UiState, c: Controller, modifier: Modif
         st?.attrDoubleList("hs_color")?.firstOrNull()?.roundToInt() else null
     val kelvin = ui.lightEdit.kelvin ?: if (ui.lightEdit.hue == null && st?.attrString("color_mode") == "color_temp")
         st.attrDouble("color_temp_kelvin")?.toInt() else null
-    val colourName = hue?.let { h -> LIGHT_SWATCHES.firstOrNull { (sh, _) -> hueDistance(h, sh) <= 12 }?.second }
 
-    Row(
-        modifier
-            .clip(Round16)
-            .background(p.surface)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (caps.brightness) {
-            BrightnessBar(
-                value = if (on) (bri ?: 0) / 100f else 0f,
-                modifier = Modifier.width(92.dp).fillMaxHeight(),
-            ) { c.setLightBrightness((it * 100).roundToInt().coerceAtLeast(1)) }
+    if (caps.brightness) BrightnessBar(if (on) (bri ?: 0) / 100f else 0f, Modifier.at(24, 92, 72, 160)) {
+        c.setLightBrightness((it * 100).roundToInt().coerceAtLeast(1))
+    }
+    val x = if (caps.brightness) 128 else 24
+    Txt(lamp.name, T.title(), p.ink, Modifier.at(x, 88, 230, 28))
+    when {
+        unavailable -> Txt("Unavailable", T.name(), p.mute, Modifier.at(x, 148))
+        caps.brightness -> Row(Modifier.at(x, 134), verticalAlignment = Alignment.Bottom) {
+            Txt(if (on) "${bri ?: 0}" else "0", T.number(), p.ink)
+            Txt("%", T.title().copy(fontWeight = FontWeight.Medium), p.mute, Modifier.padding(start = 2.dp, bottom = 5.dp))
         }
-        Column(Modifier.width(196.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Txt(lamp.name, T.headline(20.sp), p.ink)
-                Txt(when {
-                    unavailable -> "Unavailable"
-                    !caps.any -> "On and off only"
-                    else -> listOfNotNull(colourName, kelvin?.let { "${(it / 100) * 100} K" }).joinToString(" · ").ifEmpty { if (on) "On" else "Off" }
-                }, T.body(13.sp).copy(fontWeight = FontWeight.Medium), p.mute)
-            }
-            if (caps.brightness) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Txt(if (on) "${bri ?: 0}" else "0", T.bigLight(60.sp), p.ink)
-                    Spacer(Modifier.width(4.dp))
-                    Txt("%", T.bigLight(24.sp), p.mute, Modifier.padding(bottom = 6.dp))
-                }
-            } else {
-                Txt(if (on) "On" else "Off", T.bigLight(52.sp), p.ink)
-            }
-            Row(
-                Modifier.fillMaxWidth().height(46.dp).clip(LightPill).background(p.raised).tap { c.toggleLamp(i) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(if (on) p.lightOn else p.mute.copy(alpha = 0.5f)))
-                Spacer(Modifier.width(10.dp))
-                Txt(if (on) "Turn off" else "Turn on", T.label(16.sp, FontWeight.Bold), p.ink)
-            }
+        else -> Txt(if (on) "On" else "Off", T.number(), p.ink, Modifier.at(x, 134))
+    }
+    PillKey(if (on) "Turn off" else "Turn on", BarIcons.power, Modifier.at(x, 204, 160, 48)) { c.toggleLamp(i) }
+
+    val panel = caps.color || caps.temp
+    if (panel) Plate(Modifier.at(452, 76, 948, 192))
+    if (caps.color) {
+        Eyebrow("Colour", Modifier.at(468, 92))
+        LIGHT_SWATCHES.forEachIndexed { k, (h, _) ->
+            val sel = hue != null && hueDistance(hue, h) <= 12
+            Box(
+                Modifier.at(468 + 84 * k - 5, 111, 58, 58).clip(CircleShape)
+                    .then(if (sel) Modifier.border(2.dp, p.ink, CircleShape) else Modifier)
+                    .padding(5.dp).clip(CircleShape).background(hueColor(h)).tap { c.setLightHue(h) },
+            )
         }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Eyebrow(if (caps.color) "Colour" else if (caps.temp) "White" else "Light", Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(p.raised).tap { c.closeLight() },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Close, "Close", Modifier.size(20.dp), tint = p.ink) }
-            }
-            if (!caps.color && !caps.temp) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                    Txt(if (caps.brightness) "Brightness only. The knob turns it too." else "${lamp.name} is on/off only: tap its tile", T.label(16.sp), p.mute, maxLines = 2)
-                }
-            }
-            if (caps.color) {
-                Row(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LIGHT_SWATCHES.forEach { (h, _) ->
-                        val sel = hue != null && hueDistance(hue, h) <= 12
-                        Box(
-                            Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .then(if (sel) Modifier.border(2.5.dp, p.ink, CircleShape).padding(4.dp).clip(CircleShape) else Modifier)
-                                .background(hueColor(h))
-                                .tap { c.setLightHue(h) },
-                        )
-                    }
-                }
-            }
-            if (caps.temp) {
-                if (caps.color) Eyebrow("White")
-                val closest = kelvin?.let { k -> WARM_PRESETS.minByOrNull { abs(it.second - k) }?.second }
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    WARM_PRESETS.forEach { (name, k, dot) ->
-                        val targetK = k.coerceIn(caps.minK, caps.maxK)
-                        val sel = closest == k
-                        Row(
-                            Modifier.weight(1f).height(44.dp).clip(LightPill)
-                                .background(if (sel) p.selected else p.raised)
-                                .tap { c.setLightKelvin(targetK) }
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Box(Modifier.size(12.dp).clip(CircleShape).background(dot))
-                            androidx.compose.foundation.layout.Spacer(Modifier.width(7.dp))
-                            Txt(name, T.label(15.sp, FontWeight.Bold), if (sel) p.onSelected else p.ink, minSize = 12.sp)
-                        }
+    }
+    if (caps.temp) {
+        val y = if (caps.color) 180 else 92
+        Eyebrow("White", Modifier.at(468, y))
+        val closest = kelvin?.let { k -> WARM_PRESETS.minByOrNull { abs(it.second - k) }?.second }
+        Track(Modifier.at(468, y + 24, 636, 48)) {
+            WARM_PRESETS.forEach { (name, k, dot) ->
+                val sel = closest == k
+                Segment(sel, { c.setLightKelvin(k.coerceIn(caps.minK, caps.maxK)) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(dot).border(1.dp, p.ink.copy(alpha = if (p.night) 0f else 0.25f), CircleShape))
+                        Txt(name, T.name(sel), if (sel) p.onInk else p.ink)
                     }
                 }
             }
         }
     }
+    RoundKey(BarIcons.close, Modifier.at(if (panel) 1336 else 372, 92), "Close") { c.closeLight() }
 }
 
 /**
- * The Astrion light sheet's brightness bar: a tall rounded well, filled `lights-on` yellow from
- * the bottom, three faint quarter marks. Press anywhere to jump, drag up and down to move. Only
- * reacts to a fresh press on itself, so the long press that opened the popup can never move it.
+ * The brightness well: filled `lights-on` yellow from the bottom. Press anywhere to jump, drag up
+ * and down to move. Only reacts to a fresh press on itself, so the long press that opened the
+ * popup can never move it.
  */
 @Composable
 fun BrightnessBar(value: Float, modifier: Modifier, onChange: (Float) -> Unit) {
     val p = LocalPalette.current
     val change = rememberUpdatedState(onChange)
-    val well = if (p.night) p.bg else p.raised
-    BoxWithConstraints(
-        modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(well)
+    Box(
+        modifier.well(p, Round12, ground = true)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -209,15 +135,7 @@ fun BrightnessBar(value: Float, modifier: Modifier, onChange: (Float) -> Unit) {
                 }
             },
     ) {
-        val v = value.coerceIn(0f, 1f)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(v).background(p.lightOn))
-        listOf(0.25f, 0.5f, 0.75f).forEach { q ->
-            Box(
-                Modifier.align(Alignment.TopCenter).offset(y = maxHeight * (1f - q))
-                    .fillMaxWidth(0.62f).height(1.dp)
-                    .background(if (v >= q) p.onLightOn.copy(alpha = 0.18f) else p.ink.copy(alpha = 0.16f)),
-            )
-        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(value.coerceIn(0f, 1f)).background(p.lightOn))
     }
 }
 

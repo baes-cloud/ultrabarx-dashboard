@@ -2,21 +2,11 @@ package cloud.baes.ultrabar.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,53 +18,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.E
 import cloud.baes.ultrabar.core.UiState
 import cloud.baes.ultrabar.ha.EntityMap
 import cloud.baes.ultrabar.ha.HaApi
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 import java.time.OffsetDateTime
 
 /**
- * "Vol 32" for the Club alone, "Club 32 · Living Room 26" with grouped rooms (three or more:
- * "Club 32 · 3 rooms"). The knob-turn room dials have the detail.
- */
-fun volumeLine(club: Int?, rooms: List<Pair<String, Int?>>): String {
-    val c = club?.toString() ?: "--"
-    return when {
-        rooms.isEmpty() -> "Vol $c"
-        rooms.size <= 2 -> "Club $c · " + rooms.joinToString(" · ") { (n, v) -> "$n ${v ?: "--"}" }
-        else -> "Club $c · ${rooms.size} rooms"
-    }
-}
-
-/**
- * Pinned on the right of every page: art, title, group, volume, progress, controls. The whole
- * card sits on the art blurred and darkened into the Night surface (ArtBlur). The volume is a
- * text line now (Bae, 2026-12-11); tap it for the room dials, same as the old Club dial.
+ * The player, on the right of Media: art, title, artist, progress, transport, and the Club's
+ * volume (tap for the dials) and queue. Flat panel; while the volume changes, the Club's dial
+ * takes the art's place.
  */
 @Composable
-fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Modifier = Modifier, art: ArtImages? = rememberArt(playerArtPath(E.shownPlayer(e)), ha)) {
+fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, art: ArtImages? = rememberArt(playerArtPath(E.shownPlayer(e)), ha)) {
     val p = LocalPalette.current
     val mp = E.shownPlayer(e)
     val video = E.isVideo(mp)
     val tvInput = isTvAudioInput(mp)
-    // Films and shows get the poster in its own shape (B13), music and TV audio input keep the square cover.
-    val artShape = if (video) 2f / 3f else 1f
     val state = mp?.state ?: "unavailable"
     val playing = state == "playing"
     val title = mp?.attrString("media_title")
     val artist = if (video) videoSubtitle(mp) else mp?.attrString("media_artist") ?: mp?.attrString("media_album_name")
-    val rooms = E.ROOMS.indices.filter { c.roomJoined(it, e) }.map { E.ROOMS[it].short to c.roomVolume(it, e)?.let { v -> (v * 100).roundToInt() } }
-    val knobOnGroup = ui.volumeShown && ui.volumeRoom == null
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(playing) { while (playing) { delay(1000); now = System.currentTimeMillis() } }
@@ -85,85 +53,39 @@ fun NowPlaying(e: EntityMap, ui: UiState, c: Controller, ha: HaApi, modifier: Mo
     }
     val frac = if (duration != null && duration > 0 && pos != null) (pos / duration).toFloat().coerceIn(0f, 1f) else 0f
 
-    // The phone widget's media pill: a flat surface card with the art's blur glowing in from the
-    // left, round transport discs, the accent play button.
-    Box(
-        modifier
-            .clip(Round16)
-            .background(p.surface),
-    ) {
-        if (art != null) {
-            Image(
-                art.blurred,
-                null,
-                Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.High,
-                alpha = if (p.night) 0.30f else 0.22f,
-            )
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.horizontalGradient(
-                        0f to p.surface.copy(alpha = 0.25f),
-                        0.55f to p.surface.copy(alpha = 0.85f),
-                        1f to p.surface,
-                    ),
-                ),
-            )
-        }
-        Row(Modifier.fillMaxSize().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            // No picture from HA: video and TV audio input get a dark harbour tile; music uses the art chain.
-            val b = c.browser
-            if (art == null && (video || tvInput)) VideoFallbackPoster(isTvInput = tvInput, modifier = Modifier.fillMaxHeight().aspectRatio(artShape))
-            else if (art == null && b != null && title != null) ArtImage(b, cloud.baes.ultrabar.browser.ArtReq.Titled(listOfNotNull(artist, title).joinToString(" - ")), Modifier.fillMaxHeight().aspectRatio(artShape))
-            else ArtTile(art, Modifier.fillMaxHeight().aspectRatio(artShape), title ?: "Club")
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Txt(title ?: when (state) { "unavailable" -> "Club speaker unavailable"; else -> "Nothing playing" }, T.headline(19.sp), p.ink, maxLines = 2)
-                    if (artist != null) Txt(artist, T.body(14.sp), p.mute)
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (knobOnGroup) p.accent.copy(alpha = 0.20f) else p.raised)
-                            .then(if (knobOnGroup) Modifier.border(1.dp, p.accent.copy(alpha = 0.65f), RoundedCornerShape(50)) else Modifier)
-                            .tap { c.volumeGroupTap() }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val vc = if (knobOnGroup) p.accent else p.ink
-                        Icon(BarIcons.volume, null, Modifier.size(15.dp), tint = if (knobOnGroup) p.accent else p.mute)
-                        Spacer(Modifier.width(6.dp))
-                        Txt(volumeLine(c.clubVolumePct(), rooms), T.label(13.sp), vc, minSize = 11.sp)
-                    }
-                }
-                Column {
-                    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(p.raised)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(p.accent))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CtlButton(Glyph.PREV) { c.mediaCall("media_previous_track", "Previous") }
-                        CtlButton(if (playing) Glyph.PAUSE else Glyph.PLAY, primary = true) { c.playPause() }
-                        CtlButton(Glyph.NEXT) { c.mediaCall("media_next_track", "Next") }
-                    }
-                }
-            }
-        }
+    Plate(Modifier.at(852, 76, 548, 192))
+    // Films and shows keep the poster's own shape (B13), so the words move left to it.
+    val artW = if (video && !ui.volumeShown) 107 else 160
+    val x = 868 + artW + 24
+    val w = 1384 - x
+    if (ui.volumeShown) ClubDial(ui, c, Modifier.at(868, 76, 160, 192))
+    else {
+        val b = c.browser
+        val artMod = Modifier.at(868, 92, artW, 160)
+        if (art == null && (video || tvInput)) VideoFallbackPoster(isTvInput = tvInput, modifier = artMod)
+        else if (art == null && b != null && title != null) ArtImage(b, cloud.baes.ultrabar.browser.ArtReq.Titled(listOfNotNull(artist, title).joinToString(" - ")), artMod)
+        else ArtTile(art, artMod, title ?: "Club")
     }
-}
-
-@Composable
-private fun CtlButton(g: Glyph, primary: Boolean = false, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    // Circular transport discs matching BÆO HOMO phone widget and Astrion BÆO SOUND.
+    Column(Modifier.at(x, 90, w, 84)) {
+        Txt(title ?: when (state) { "unavailable" -> "Club speaker unavailable"; else -> "Nothing playing" }, T.title(), p.ink, maxLines = 2)
+        if (artist != null) Txt(artist, T.small(), p.mute, Modifier.padding(top = 2.dp))
+    }
+    Box(Modifier.at(x, 180, w, 3).clip(RoundPill).background(p.ringTrack)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(p.accent))
+    }
+    RoundKey(BarIcons.prev, Modifier.at(x, 204), "Previous") { c.mediaCall("media_previous_track", "Previous") }
+    RoundKey(if (playing) BarIcons.pause else BarIcons.play, Modifier.at(x + 56, 204), if (playing) "Pause" else "Play", primary = true) { c.playPause() }
+    RoundKey(BarIcons.next, Modifier.at(x + 112, 204), "Next") { c.mediaCall("media_next_track", "Next") }
+    val queue = !video && !tvInput
     Box(
-        Modifier.size(if (primary) 48.dp else 42.dp).clip(CircleShape)
-            .background(if (primary) p.accent else p.raised).tap(onClick = onClick),
+        Modifier.at(if (queue) 1244 else 1300, 204, 84, 48).clip(RoundPill).background(if (ui.volumeShown) p.on else p.raised).tap { c.volumeGroupTap() },
         contentAlignment = Alignment.Center,
     ) {
-        MediaGlyph(g, if (primary) p.onAccent else p.ink, if (primary) 19.dp else 17.dp)
+        val fg = if (ui.volumeShown) p.onInk else p.ink
+        IconLabel(c.clubVolumePct()?.toString() ?: "--", BarIcons.volume, fg = fg, iconTint = if (ui.volumeShown) p.onIcon else p.mute)
     }
+    // Up next: the Astrion remotes' list button.
+    if (queue) RoundKey(BarIcons.queue, Modifier.at(1336, 204), "Up next", on = ui.queueShown) { c.toggleQueue() }
 }
 
 /** Under a film or show's title: "S2 E5 · Series" for episodes, else the app (Plex). */
@@ -177,8 +99,8 @@ fun videoSubtitle(mp: cloud.baes.ultrabar.ha.EntityState?): String? {
 /** Sharp album art, or the generated tile (gradient from the title, its initial) when there is none. */
 @Composable
 fun ArtTile(art: ArtImages?, modifier: Modifier = Modifier, title: String = "Club") {
-    if (art != null) Image(art.sharp, null, modifier.clip(Round10), contentScale = ContentScale.Crop)
-    else GeneratedTile(title, modifier.clip(Round10))
+    if (art != null) Image(art.sharp, null, modifier.clip(Round8), contentScale = ContentScale.Crop)
+    else GeneratedTile(title, modifier.clip(Round8))
 }
 
 /** True when the Sonos speaker itself is playing HDMI/optical TV audio (not a video player with poster art). */
@@ -191,13 +113,12 @@ fun isTvAudioInput(mp: cloud.baes.ultrabar.ha.EntityState?): Boolean {
 /** Semantic dark harbour tile placeholder when TV input or Plex/Cast video has no artwork yet. */
 @Composable
 fun VideoFallbackPoster(isTvInput: Boolean = false, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
     val icon = if (isTvInput) BarIcons.tv["TV on"]!! else BarIcons.tv["Plex"]!!
     Box(
-        modifier.clip(Round10).background(Brush.verticalGradient(listOf(Color(0xFF2A4F5F), Color(0xFF16242B)))),
+        modifier.clip(Round8).background(Brush.verticalGradient(listOf(Color(0xFF2A4F5F), Color(0xFF16242B)))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, Modifier.size(if (isTvInput) 52.dp else 40.dp), tint = p.accent.copy(alpha = 0.78f))
+        BarIcon(icon, if (isTvInput) 52 else 40, Color(0xFF8CBDB5))
     }
 }
 

@@ -67,12 +67,6 @@ class ArtBlurTest {
         assertEquals("/a.jpg", ArtCache.key("/a.jpg"))
     }
 
-    @Test fun volumeLineIsShort() {
-        assertEquals("Vol 32", volumeLine(32, emptyList()))
-        assertEquals("Club 32 · Living Room 26", volumeLine(32, listOf("Living Room" to 26)))
-        assertEquals("Club -- · Bedroom --", volumeLine(null, listOf("Bedroom" to null)))
-        assertEquals("Club 40 · 3 rooms", volumeLine(40, listOf("A" to 1, "B" to 2, "C" to 3)))
-    }
 
     @Test fun everyMixHasArtAndEveryTileHasAnIcon() {
         cloud.baes.ultrabar.core.E.MIXES.forEach { assertTrue(it.name, MixArt.res(it.name) != null) }
@@ -80,6 +74,6 @@ class ArtBlurTest {
         cloud.baes.ultrabar.core.E.SCENES.forEach { assertTrue(it.name, BarIcons.scene[it.name] != null) }
         cloud.baes.ultrabar.core.E.TV_ACTIONS.forEach { assertTrue(it.name, BarIcons.tv[it.name] != null) }
         listOf("off", "cool", "heat", "fan_only", "dry").forEach { assertTrue(it, BarIcons.hvac[it] != null) }
-        listOf("low", "medium", "high", "auto").forEach { assertTrue(it, BarIcons.fan[it] != null) }
+        
     }
 }

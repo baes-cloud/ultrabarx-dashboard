@@ -37,9 +37,8 @@ object E {
         Mix("PDM", "button.ultrabar_play_pdm", "Welcome to Paradise"),
         Mix("DFP", "button.ultrabar_play_dfp", "Dimitri"),
         Mix("Disco", "button.ultrabar_play_disco", "mix"),
-        Mix("House", "button.ultrabar_play_house", "mix"),
         Mix("MOS", "button.ultrabar_play_mos", "Ministry"),
-        Mix("DJ", "button.ultrabar_play_dj", "mix"),
+        Mix("GAY", "button.ultrabar_play_dj", "mix"),
         Mix("Trap", "button.ultrabar_play_trap", "mix"),
     )
 
@@ -62,7 +61,7 @@ object E {
     // Blinds. cover.blinds (Sofa, blackout) reports inverted: HA position 0 = physically open.
     data class Blind(val name: String, val cover: String, val inverted: Boolean)
     val BLINDS = listOf(
-        Blind("Sofa", "cover.blinds", inverted = true),
+        Blind("Blackout", "cover.blinds", inverted = true),
         Blind("Sheer", "cover.sheer_blinds", inverted = false),
     )
     val BLIND_STOPS = listOf(0, 25, 50, 75, 100) // open %
@@ -82,6 +81,20 @@ object E {
         Lamp("Ceiling", "light.downlights"),
         Lamp("Kitchen", "light.kitchen_group"),
         Lamp("Bar", "light.bar_spotlights"),
+    )
+    /** [LAMPS] from here on are the Kitchen and Bar, past the divider on the Lights page. */
+    const val CLUB_LAMPS = 6
+
+    /**
+     * The other rooms' tiles on the Lights page (Bae, 2026-12-18): lit while anything in [lights] is
+     * on; a tap turns those off and never turns anything on. One entry per thing you'd call a light
+     * (a group counts once), so the number on the tile makes sense. No backlights or proxy LEDs.
+     */
+    data class LightArea(val name: String, val lights: List<String>)
+    val LIGHT_AREAS = listOf(
+        LightArea("Bedroom", listOf("light.bedroom_lights", "light.bed_lamp_left", "light.bed_lamp_right", "light.bedroom_candles", "light.bedroom_led", "light.bedroom_cupboard")),
+        LightArea("Bathroom", listOf("light.bathroom_downlights", "light.bathroom_mirror_led", "light.bathroom_lights", "light.bathroom_lights_2")),
+        LightArea("Office", listOf("light.office_lights", "light.hue_lightstrip_1", "light.wardrobes")),
     )
     data class Scene(val name: String, val button: String)
     // Only scenes that never turn on light.downlights (scene.white removed).
@@ -107,7 +120,7 @@ object E {
         "light.bedroom_lights",
         "light.bedlamps",
         "light.bedroom_led",
-        "light.bedroom_cupboard_light_ueb",
+        "light.bedroom_cupboard",
         "light.office_all",
         "light.bathroom_all",
         "light.bathroom_lights",
@@ -142,10 +155,17 @@ object E {
         TvAction("ABC", "button.ultrabar_tv_abc_iview"),
         TvAction("Plex", "button.ultrabar_tv_plex"),
         TvAction("BBC", "button.ultrabar_tv_bbc_news"),
-        TvAction("TV off", "button.ultrabar_tv_off"),
     )
-    /** The TV page's button block, two per row (v1.2.0): TV sound = the KnobKey hold (script.long_music). */
-    val TV_GRID = listOf("TV on", "TV off", "ABC", "BBC", "Plex", "TV sound")
+    /** The two TVs: the same power scripts as the Astrion remotes (Samsung and Google TV together). */
+    const val CLUB_TV_TOGGLE = "club_tv_power_toggle"
+    const val BED_TV_TOGGLE = "bedroom_tv_power_toggle"
+    /** The bedroom Samsung, then its Google TV over the remote protocol and over adb. */
+    val BED_TV = listOf("media_player.bedroom_tv", "media_player.bedroom_tv_cast", "media_player.bedroom_android_tv")
+    private val TV_LIVE = setOf("on", "playing", "paused", "idle")
+    /** Same test as the bedroom script makes, so the tile shows what a tap will do. */
+    fun bedTvOn(e: Map<String, cloud.baes.ultrabar.ha.EntityState>): Boolean = BED_TV.any { e[it]?.state in TV_LIVE }
+    fun clubTvOn(e: Map<String, cloud.baes.ultrabar.ha.EntityState>): Boolean =
+        e[TV]?.state.let { it != null && it !in setOf("off", "unavailable", "unknown", "standby") }
     const val TV_ON = "button.ultrabar_tv_on"
     const val TV_PLEX = "button.ultrabar_tv_plex"
     /** Cold-TV wake + Plex deep link entities (configured in Settings or import.json). */
@@ -189,6 +209,10 @@ object E {
 
     // Alerts overlay (see Alerts.kt for the rules)
     const val LEAK = "binary_sensor.laundry_water_leak"
+    /** One line on how the house is doing, posted by your own monitoring (see [HouseLine]). */
+    const val HOUSE_STATUS = "sensor.house_status"
+    /** Zigbee2MQTT's own bridge state: off = Z2M down, unavailable = the broker is. */
+    const val ZIGBEE = "binary_sensor.zigbee2mqtt_bridge_connection_state"
     const val WASHER_DONE = "input_boolean.washer_done"
     /** Building intercom event. State = time of the last event; attribute event_type ring / internal_call / call_ended. */
     const val DOORBELL = "event.comelit_intercom_doorbell_2"
@@ -211,7 +235,7 @@ object E {
         buildSet {
             add(NIGHT); add(MUSIC_FOLLOWS); add(SONOS_UNGROUP); add(QUIET_HOURS); add(PLAYER); add(CLIMATE); add(BALCONY_DOOR); add(MIRROR_BALL); add(TV); add(LOCK)
             add(AUTOMATIONS); add(ALARM_RINGING); add(ALARM_SNOOZE_TIMER); add(WORK_START); add(WEATHER); add(AUTO_STAY)
-            add(LEAK); add(WASHER_DONE); add(DOORBELL); add(INTRUDER); add(KEEP_UNLOCKED)
+            add(HOUSE_STATUS); add(ZIGBEE); add(LEAK); add(WASHER_DONE); add(DOORBELL); add(INTRUDER); add(KEEP_UNLOCKED)
             add(UNLOCK_HOLD); add(TAG_GRACE); add(LOCK_UNLOCKED_ALARM); add(FRONT_DOOR_OPEN)
             add(DOORBELL_CAMERA); add(FRONT_DOOR_CAMERA); add(LET_IN_SCRIPT)
             ROOMS.forEach { add(it.player); add(it.switch) }
@@ -219,9 +243,11 @@ object E {
             BLINDS.forEach { add(it.cover) }
             add(BLINDS_OPEN); add(BLINDS_CLOSE); add(BLINDS_TOGGLE)
             LAMPS.forEach { add(it.light) }
+            LIGHT_AREAS.forEach { addAll(it.lights) }
             SCENES.forEach { add(it.button) }
             add(LIGHTS_OFF)
             TV_ACTIONS.forEach { add(it.button) }
+            addAll(BED_TV)
             add(LOCK_BUTTON); add(AUTOMATIONS_SWITCH); add(ALARM_SNOOZE); add(ALARM_STOP)
             addAll(WORK_ALARMS); add(WORK_ALARMS_ENABLED); add(WORK_ALARMS_OFF_TODAY); add(PHONE_NEXT_ALARM)
             add(CUBE_LET_IN); add(CUBE_ALARM_STOP)

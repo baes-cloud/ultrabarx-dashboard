@@ -37,6 +37,9 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
 
     /** Pretend calendar for the info cube: a work day tomorrow and a birthday (relative to now). */
     override suspend fun callWithResponse(domain: String, service: String, entityIds: List<String>, data: Map<String, Any?>): JsonObject? {
+        if (domain == "sonos" && service == "get_queue") return JsonObject(mapOf(E.PLAYER to toJson((1..20).map {
+            mapOf("media_title" to listOf("Night Drive", "Glass Coast", "Harbour Lights", "Slow Tide", "Afterglow")[it % 5] + " $it", "media_artist" to "Demo Artist")
+        })))
         if (domain != "calendar" || service != "get_events") return null
         val z = java.time.ZoneId.systemDefault()
         val tomorrow = java.time.LocalDate.now(z).plusDays(1)
@@ -123,6 +126,8 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
             "media_player.media_play_pause" -> id?.let { set(it, if (m[it]?.state == "playing") "paused" else "playing") }
             "media_player.media_next_track", "media_player.media_previous_track" ->
                 id?.let { attr(it, "media_title" to if (call.service.contains("next")) "Next one" else "Previous one", "media_position" to 0) }
+            "script.${E.CLUB_TV_TOGGLE}" -> set(E.TV, if (E.clubTvOn(m)) "off" else "on")
+            "script.${E.BED_TV_TOGGLE}" -> { val on = E.bedTvOn(m); E.BED_TV.forEach { set(it, if (on) "off" else "on") } }
             "script.${E.VOLUME_SCRIPT}" -> {
                 // Like the real script: the entity goes to level, the other grouped rooms move by delta.
                 val ent = call.data["entity"] as? String ?: E.PLAYER
@@ -215,6 +220,10 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
                 "min_color_temp_kelvin" to 15, "max_color_temp_kelvin" to 6535),
             st("light.downlights", "off", "friendly_name" to "Ceiling", "brightness" to 200, "supported_color_modes" to listOf("brightness")),
             st("light.kitchen_group", "off", "friendly_name" to "Kitchen", "brightness" to 180, "supported_color_modes" to listOf("brightness")),
+            st(E.BED_TV[0], "off", "friendly_name" to "Bedroom TV"), st(E.BED_TV[1], "off", "friendly_name" to "Bedroom Google TV"),
+            st("light.bedroom_lights", "off", "friendly_name" to "Bedroom lights"), st("light.bed_lamp_right", "off", "friendly_name" to "Bed lamp"),
+            st("light.bathroom_downlights", "on", "friendly_name" to "Bathroom downlights"), st("light.bathroom_mirror_led", "on", "friendly_name" to "Bathroom mirror"),
+            st("light.office_lights", "off", "friendly_name" to "Office lights"),
             st("light.bar_spotlights", "off", "friendly_name" to "Bar", "brightness" to 160, "supported_color_modes" to listOf("brightness")),
             st(E.TV, "on", "friendly_name" to "55\" The Serif", "source" to "Google TV"),
             st(E.LOCK, "locked", "friendly_name" to "Front Door Lock"),
@@ -226,6 +235,7 @@ open class DemoHa(seed: EntityMap = demoSeed()) : HaApi {
             st("sensor.work_alarm_wfh", "unavailable"), st(E.WORK_ALARMS_ENABLED, "on"), st(E.WORK_ALARMS_OFF_TODAY, "off"),
             st(E.PHONE_NEXT_ALARM, "2026-12-10T20:10:00+00:00"),
             st(E.WEATHER, "partlycloudy", "temperature" to 19, "friendly_name" to "Home"),
+            st(E.HOUSE_STATUS, "ok"), st(E.ZIGBEE, "on"),
             st(E.LEAK, "off"), st(E.WASHER_DONE, "off"), st(E.INTRUDER, "off"), st(E.KEEP_UNLOCKED, "off"),
             st(E.UNLOCK_HOLD, "off"), st(E.TAG_GRACE, "off"), st(E.LOCK_UNLOCKED_ALARM, "off"), st(E.FRONT_DOOR_OPEN, "off"),
             st(E.AUTO_STAY, "off", "friendly_name" to "Auto stay"),

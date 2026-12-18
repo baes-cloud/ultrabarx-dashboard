@@ -32,6 +32,27 @@ The bar publishes Home Assistant MQTT Discovery automatically to `homeassistant/
 | `ultrabar/vivocube/press` | `event.ultrabar_vivocube_press` | Button tap/double/hold gesture events |
 | `ultrabar/vivocube/card` | Diagnostic sensor | Currently displayed VivoCube card |
 
+## Status line sensor
+
+The line beside the wordmark reads an optional `sensor.house_status`. Post it from any script or automation you already have for backups, updates or service checks (`POST /api/states/sensor.house_status` with an admin token kept off the bar):
+
+```json
+{
+  "state": "warn",
+  "attributes": {
+    "checked": "2026-12-18T09:10:02+00:00",
+    "items": [
+      {"level": "warn", "text": "ha backup 3d old"},
+      {"level": "info", "text": "pi400: 9 updates"}
+    ]
+  }
+}
+```
+
+- `level` is `bad`, `warn` or `info`; an empty `items` list shows "all systems ok". About 28 characters fit.
+- Repost at least every 5 minutes with a fresh `checked`. After 20 minutes the bar says the status is stale rather than trust an old "ok". Leave `checked` out to switch that off.
+- Home Assistant forgets posted states when it restarts, so post again when it comes back.
+
 ## Recommended credentials & ACLs
 
 1. **Create a dedicated non-admin HA user** (Settings > People > Users > Add: e.g. `ultrabar`, Administrator **off**, "Can only log in from the local network" **on**). Sign in as that user once to mint a long-lived access token.

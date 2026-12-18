@@ -24,6 +24,8 @@ data class PlexEntry(
     val wideThumb: Boolean = false,
     val badge: String? = null,
     val parentKey: String? = null,
+    /** How far in, 0 to 1, when Plex says (films and episodes part watched). */
+    val progress: Float? = null,
 ) {
     val playable: Boolean get() = type == "movie" || type == "episode" || type == "clip"
 }
@@ -131,6 +133,8 @@ object PlexParse {
             else -> (m.s("viewCount")?.toIntOrNull() ?: 0) > 0
         }
         val resume = (m.s("viewOffset")?.toLongOrNull() ?: 0L) > 0L
+        val length = m.s("duration")?.toLongOrNull() ?: 0L
+        val progress = if (resume && length > 0) ((m.s("viewOffset")?.toFloatOrNull() ?: 0f) / length).coerceIn(0.02f, 1f) else null
         val se = listOfNotNull(m.s("parentIndex")?.let { "S$it" }, m.s("index")?.let { "E$it" })
             .joinToString("").ifBlank { null }
 
@@ -143,6 +147,7 @@ object PlexParse {
                 thumb = m.s("grandparentThumb") ?: m.s("thumb"),
                 watched = watched,
                 resume = resume,
+                progress = progress,
                 wideThumb = false,
                 badge = se,
                 parentKey = m.s("parentRatingKey"),
@@ -157,6 +162,7 @@ object PlexParse {
                 thumb = m.s("parentThumb") ?: m.s("thumb"),
                 watched = watched,
                 resume = resume,
+                progress = progress,
                 wideThumb = false,
                 parentKey = m.s("parentRatingKey"),
             )
@@ -176,6 +182,7 @@ object PlexParse {
             thumb = if (type == "episode") m.s("thumb") ?: m.s("grandparentThumb") else m.s("thumb"),
             watched = watched,
             resume = resume,
+            progress = progress,
             wideThumb = type == "episode",
             badge = if (type == "episode") se else null,
             parentKey = m.s("parentRatingKey"),

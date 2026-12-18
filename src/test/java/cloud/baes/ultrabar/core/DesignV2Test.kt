@@ -6,6 +6,7 @@ import cloud.baes.ultrabar.voice.Chime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,6 +75,58 @@ class DesignV2Test {
         c.openSettings(true)
         assertEquals("settings", c.back())
         assertFalse(c.state.value.settingsOpen)
+    }
+
+    @Test fun roomTileTurnsOffOnlyWhatIsOnAndNeverTurnsAnythingOn() = runTest {
+        val (c, ha) = setup()
+        val i = E.LIGHT_AREAS.indexOfFirst { it.name == "Bathroom" }
+        E.LIGHT_AREAS[i].lights.forEach { ha.set(it, "off") }
+        ha.set("light.bathroom_mirror_led", "on"); ha.set("light.bedroom_lights", "on")
+        c.areaLightsOff(i); runCurrent()
+        val call = ha.calls.single()
+        assertEquals("light.turn_off", "${call.domain}.${call.service}")
+        assertEquals(listOf("light.bathroom_mirror_led"), call.data["entity_id"]) // not the bedroom
+        ha.set("light.bathroom_mirror_led", "off")
+        c.areaLightsOff(i); runCurrent()
+        assertEquals(1, ha.calls.size) // all off already: nothing sent
+    }
+
+    @Test fun tappingAQueuedTrackJumpsThereAndBackClosesThePanel() = runTest {
+        val (c, ha) = setup()
+        c.toggleQueue(); c.loadQueue()
+        c.playQueueItem(UpNextItem("Slow Tide", null, 7)); runCurrent()
+        assertEquals(7, ha.calls.last { it.service == "play_queue" }.data["queue_position"])
+        assertEquals("queue", c.back())
+        assertFalse(c.state.value.queueShown)
+    }
+
+    @Test fun tvTilesShowEachTvAndRunItsOwnPowerScript() = runTest {
+        val (c, ha) = setup()
+        assertFalse(E.bedTvOn(ha.entities.value))
+        c.toggleBedTv(); runCurrent()
+        assertEquals("bedroom_tv_power_toggle", ha.calls.last().service)
+        assertTrue(E.bedTvOn(ha.entities.value))
+        // Only the Google TV awake still counts as on, like the script; unavailable doesn't.
+        E.BED_TV.forEach { ha.set(it, "unavailable") }
+        assertFalse(E.bedTvOn(ha.entities.value))
+        ha.set(E.BED_TV[1], "idle"); assertTrue(E.bedTvOn(ha.entities.value))
+        c.toggleClubTv(); runCurrent()
+        assertEquals("club_tv_power_toggle", ha.calls.last().service)
+    }
+
+    @Test fun litIconsTakeTheLampColourButNeverOrange() {
+        val y = androidx.compose.ui.graphics.Color.Yellow
+        listOf(emptyList(), listOf(30.0, 90.0), listOf(45.0, 100.0), listOf(200.0, 10.0)).forEach { assertEquals(y, cloud.baes.ultrabar.ui.litColor(it, y)) }
+        assertTrue(cloud.baes.ultrabar.ui.litColor(listOf(300.0, 100.0), y) != y)
+    }
+
+    @Test fun mediaShortcutsHaveNoHouseAndDjIsCalledGay() {
+        assertEquals(listOf("PDM", "DFP", "Disco", "MOS", "GAY", "Trap"), E.MIXES.map { it.name })
+        assertEquals("button.ultrabar_play_dj", E.MIXES[4].button)
+    }
+
+    @Test fun lightsPageDividerSitsBeforeTheKitchen() {
+        assertEquals(listOf("Kitchen", "Bar"), E.LAMPS.drop(E.CLUB_LAMPS).map { it.name })
     }
 
     @Test fun screensaverForgetsThePageHistory() = runTest {

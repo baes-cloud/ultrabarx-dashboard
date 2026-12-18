@@ -81,6 +81,9 @@ val Manrope = FontFamily(
     Font(R.font.manrope_800, FontWeight.ExtraBold),
 )
 
+/** JetBrains Mono (OFL, licenses/): only the house status line beside the wordmark. */
+val Mono = FontFamily(Font(R.font.jetbrains_mono_400, FontWeight.Normal))
+
 /** Syne: the BÆOHUB wordmark (700 prefix + 400 suffix, as the Astrion remotes) and big letters. */
 val Syne = FontFamily(
     Font(R.font.syne_400, FontWeight.Normal),
@@ -95,14 +98,29 @@ private const val BAEO = "BÆO"
  * Bold, the rest in Syne Regular, one run of text tracked [WordmarkTracking]. Design system:
  * "set the name Bæo in Syne 700".
  */
-fun baeoWordmark(name: String): androidx.compose.ui.text.AnnotatedString {
+fun baeoWordmark(name: String, heavy: Boolean = false): androidx.compose.ui.text.AnnotatedString {
     val caps = name.uppercase()
     val prefix = if (caps.startsWith(BAEO)) BAEO.length else 0
     return androidx.compose.ui.text.buildAnnotatedString {
-        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(caps.take(prefix)) }
-        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Normal)) { append(caps.drop(prefix)) }
+        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = if (heavy) FontWeight.ExtraBold else FontWeight.Bold)) { append(caps.take(prefix)) }
+        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = if (heavy) FontWeight.Bold else FontWeight.Normal)) { append(caps.drop(prefix)) }
     }
 }
+
+/** Neutral grey for "turn it all off" (Club off, Unjoin): not red, not another card (Bae, 2026-12-18). */
+val Palette.grey: Color get() = if (night) Color(0xFF434C51) else Color(0xFFC3CCC8)
+
+/** The open tab only. */
+val Palette.nav: Color get() = if (night) Color(0xFF4F726D) else Color(0xFF335A54)
+/** Chosen, joined or playing: one step quieter than the open tab, so the two never compete. */
+val Palette.on: Color get() = if (night) Color(0xFF43605B) else Color(0xFF47766E)
+val Palette.onInk: Color get() = if (night) ink else Color.White
+/** An icon on [on]. */
+val Palette.onIcon: Color get() = if (night) accent else Color.White
+/** A recess in a panel, and one straight in the page ground. */
+val Palette.wellPanel: Color get() = if (night) Color(0xFF171B1E) else Color(0xFFDCE7E2)
+val Palette.wellGround: Color get() = if (night) Color(0xFF171B1E) else Color(0xFF9DBBAF)
+val Palette.ringTrack: Color get() = if (night) Color(0xFF3C464B) else Color(0xFFDCE7E2)
 
 /** The Astrion wordmark tracking (7 px at 22 px = 0.318 em). */
 val WordmarkTracking = 0.318.em
@@ -123,12 +141,23 @@ object T {
         letterSpacing = (-0.02).em, fontFeatureSettings = TNUM, lineHeight = size,
     )
     fun headline(size: TextUnit = 18.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = (-0.02).em)
+    // The redo's five styles, each with its own line height so text sits where the grid says.
+    private fun style(size: Int, line: Int, weight: FontWeight, track: Float = 0f, tabular: Boolean = true) = TextStyle(
+        fontFamily = Manrope, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.em, fontFeatureSettings = if (tabular) TNUM else null, // tabular figures also squeeze the word space
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+            androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+    )
+    fun number(size: Int = 48) = style(size, size, FontWeight.Medium, -0.04f)
+    fun title() = style(22, 28, FontWeight.ExtraBold, -0.02f, tabular = false)
+    fun name(chosen: Boolean = false) = style(16, 20, if (chosen) FontWeight.Bold else FontWeight.SemiBold, -0.005f, tabular = false)
+    fun small(weight: FontWeight = FontWeight.Medium) = style(14, 18, weight)
+    fun section() = style(13, 16, FontWeight.Bold, 0.14f)
+    /** The terminal line; contextual ligatures off so "->" and "..." stay as typed. */
+    fun mono(size: Int = 14) = style(size, 18, FontWeight.Normal, tabular = false).copy(fontFamily = Mono, fontFeatureSettings = "calt off")
+    fun cover() = style(18, 22, FontWeight.ExtraBold, -0.01f, tabular = false)
     /** Astrion's typography.wordmark: Syne, 16 sp on the remote, tracked 0.318 em. Use with [baeoWordmark]. */
     fun wordmark(size: TextUnit = 16.sp) = TextStyle(fontFamily = Syne, fontWeight = FontWeight.Normal, fontSize = size, letterSpacing = WordmarkTracking)
-    /** Small uppercase eyebrow (SCENES, MODE, BLINDS), as on the Astrion pages. */
-    fun eyebrow(size: TextUnit = 13.sp) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = size, letterSpacing = 0.14.em)
-    /** Astrion's big light/volume percentage: Manrope Light. */
-    fun bigLight(size: TextUnit) = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Light, fontSize = size, fontFeatureSettings = TNUM, lineHeight = size)
 }
 
 val LocalPalette = staticCompositionLocalOf { Night }

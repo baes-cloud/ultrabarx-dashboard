@@ -2,6 +2,26 @@
 
 All notable changes to **UltraBar X Dashboard (BÆO Bar)**.
 
+## v1.3.1
+
+- **Status line** beside the BÆOHUB wordmark: one terminal-style line that says whether the house is alright, worst news first. Reads the optional `sensor.house_status` plus what the bar sees itself.
+- **Key feedback** moved into that line; nothing pops up over the page any more.
+
+## v1.3.0
+
+### The whole bar redrawn
+- Every page sits on one fixed grid, with one outlined icon set and five text styles. Alerts, work alarm, voice, PIN pad, library and Plex match.
+- **TV:** the TVs and the TV speaker are drawn as themselves and light up when on. Plex posters show how far in you are.
+- **Climate:** the set temperature fills the gauge, and the Climate tab shows the inside temperature.
+
+## v1.2.4 to v1.2.11
+
+- **Up next:** see the queue and tap a track to jump to it.
+- **Lights:** scenes above larger lamp cards, with one tile per room to switch it off. Icon colour shows the state.
+- **TV:** Club TV and Bed TV toggles, and app buttons underlined in their Astrion remote key colours.
+- **Volume:** the group has its own dial over the cover.
+- **Climate and Blinds** laid out as one grid, with dug-out buttons.
+
 ## v1.2.3
 
 - **"Club isn't in Music Assistant" fixed:** rooms are now recognised by `mass_player_type`. Music Assistant 2.11 reports Sonos rooms as type `unknown`, and `app_id` holds the album name while a speaker plays from outside Music Assistant, so the old check missed them.

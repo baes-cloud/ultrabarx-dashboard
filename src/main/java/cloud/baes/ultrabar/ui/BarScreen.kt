@@ -2,36 +2,11 @@ package cloud.baes.ultrabar.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.em
 import kotlin.math.abs
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Blinds
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.LocalLaundryService
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,7 +37,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cloud.baes.ultrabar.core.Alert
-import cloud.baes.ultrabar.core.AlertAction
 import cloud.baes.ultrabar.core.Alerts
 import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.PinMode
@@ -82,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -89,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import cloud.baes.ultrabar.core.E
+import cloud.baes.ultrabar.core.HouseLine
 import cloud.baes.ultrabar.core.Page
 import cloud.baes.ultrabar.core.Settings
 import cloud.baes.ultrabar.core.Severity
@@ -99,7 +75,6 @@ import cloud.baes.ultrabar.ha.EntityMap
 import cloud.baes.ultrabar.ha.HaApi
 import kotlinx.coroutines.delay
 import java.time.Instant
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -174,49 +149,45 @@ fun BarScreen(
                             if (dx > edgeTravel && dx > dy * 1.5f) { fired = true; ch.consume(); c.back() }
                         }
                     }
-                }
-                .padding(horizontal = if (dark || ui.screenOff) 0.dp else 10.dp, vertical = if (dark || ui.screenOff) 0.dp else 8.dp),
+                },
         ) {
             if (ui.screenOff && !alarm) {
                 ScreenOff(c)
             } else if (ui.screensaver && !alarm) {
                 BarTheme(Night) { Screensaver(ents, ui, c, ha, now) }
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    TopBar(ui.page, ents, conn, c, settings.voicePtt, vs, Modifier.fillMaxWidth().height(48.dp))
-                    Spacer(Modifier.height(8.dp))
-                    val withPlayer = ui.page == Page.MEDIA
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(2f).fillMaxHeight()) {
-                            Box(Modifier.fillMaxSize()) {
-                                when (ui.page) {
-                                    Page.MEDIA -> MediaPage(ents, ui, c)
-                                    Page.CLIMATE, Page.BLINDS -> ClimatePage(ents, ui, c)
-                                    Page.LIGHTS -> LightsPage(ents, ui, c)
-                                    Page.TV -> TvPage(ents, ui, c, settings)
-                                    Page.APPS -> AppsPage(ents, settings.apps, apps, c, dayMode = !settings.nightOnly) { on -> onSaveSettings(settings.copy(nightOnly = !on)) }
-                                }
-                            }
-                            // Overlays sit on the page ground, so nothing under them peeks round their corners.
-                            val ov = Modifier.fillMaxSize().background(p.bg)
-                            val urgentAlert = ui.alerts.firstOrNull { it.severity != Severity.INFO }
-                            val infoAlert = ui.alerts.firstOrNull { it.severity == Severity.INFO }
-                            when {
-                                alarm -> AlarmPopup(ents, c, now, ov)
-                                voiceShown -> VoiceCard(vs, c, ov)
-                                urgentAlert != null -> AlertCard(urgentAlert, ui.alerts.size - 1, c, ha, now, ov)
-                                // Volume dials: below alarm, voice and urgent alerts, above passive info alerts (e.g. laundry).
-                                ui.volumeShown && ui.pickIndex == null && (ui.page == Page.MEDIA ||
-                                    (ui.page == Page.TV && settings.tvVolumeTarget == cloud.baes.ultrabar.core.TvVolumeTarget.SONOS_CLUB)) ->
-                                    VolumePopup(ents, ui, c, ov)
-                                ui.lightPopup != null && ui.page == Page.LIGHTS -> LightPopup(ui.lightPopup!!, ents, ui, c, ov)
-                                infoAlert != null -> AlertCard(infoAlert, ui.alerts.size - 1, c, ha, now, ov)
-                            }
-                            ui.toast?.let { Toast(it, Modifier.align(Alignment.TopCenter).padding(top = 6.dp)) }
-                        }
-                        if (withPlayer) NowPlaying(ents, ui, c, ha, Modifier.weight(1f).fillMaxHeight(), art = art)
-                    }
+                // Everything below is placed on the canvas with Modifier.at.
+                Header(ui.page, ents, c, settings.voicePtt, vs)
+                val house = remember(ents, conn, now) { HouseLine.items(ents, conn, now) }
+                HouseLineView(house, ui.toast, live = fixedNowMs == null, modifier = Modifier.at(1036, 12, 308, 44))
+                when (ui.page) {
+                    Page.MEDIA -> MediaPage(ents, ui, c)
+                    Page.CLIMATE, Page.BLINDS -> ClimatePage(ents, ui, c)
+                    Page.LIGHTS -> LightsPage(ents, ui, c)
+                    Page.TV -> TvPage(ents, ui, c, settings)
+                    Page.APPS -> AppsPage(ents, settings.apps, apps, c, dayMode = !settings.nightOnly) { on -> onSaveSettings(settings.copy(nightOnly = !on)) }
                 }
+                val withPlayer = ui.page == Page.MEDIA
+                val urgentAlert = ui.alerts.firstOrNull { it.severity != Severity.INFO }
+                val infoAlert = ui.alerts.firstOrNull { it.severity == Severity.INFO }
+                // Most urgent first; volume dials sit below alarm, voice and urgent alerts, above passive ones (e.g. laundry).
+                val overlay: (@Composable () -> Unit)? = when {
+                    alarm -> ({ AlarmPopup(ents, c, now, withPlayer) })
+                    voiceShown -> ({ VoiceCard(vs, c, withPlayer) })
+                    urgentAlert != null -> ({ AlertCard(urgentAlert, ui.alerts.size - 1, c, ha, withPlayer) })
+                    ui.volumeShown && ui.pickIndex == null && (withPlayer ||
+                        (ui.page == Page.TV && settings.tvVolumeTarget == cloud.baes.ultrabar.core.TvVolumeTarget.SONOS_CLUB)) -> ({ VolumePopup(ents, ui, c) })
+                    ui.queueShown && withPlayer -> ({ UpNextPanel(ents, ui, c) })
+                    ui.lightPopup != null && ui.page == Page.LIGHTS -> ({ LightPopup(ui.lightPopup!!, ents, ui, c) })
+                    infoAlert != null -> ({ AlertCard(infoAlert, ui.alerts.size - 1, c, ha, withPlayer) })
+                    else -> null
+                }
+                if (overlay != null) {
+                    // Covers the page and catches stray taps, so nothing underneath shows or reacts.
+                    Box(Modifier.at(0, 60, if (withPlayer) 844 else 1424, 220).background(p.bg).pointerInput(Unit) {})
+                    overlay()
+                }
+                if (withPlayer) NowPlaying(ents, ui, c, ha, art = art)
             }
         }
         ui.pin?.let { BarTheme(Night) { PinPad(it, c) } }
@@ -228,129 +199,76 @@ fun BarScreen(
 
 private val Pill = RoundedCornerShape(50)
 
-/** The tab icons: the same Material Rounded set as the tiles. */
-private fun tabIcon(pg: Page): androidx.compose.ui.graphics.vector.ImageVector = when (pg) {
-    Page.MEDIA -> Icons.Rounded.GraphicEq
-    Page.CLIMATE, Page.BLINDS -> Icons.Rounded.Thermostat
-    Page.LIGHTS -> Icons.Rounded.Lightbulb
-    Page.TV -> Icons.Rounded.Tv
-    Page.APPS -> Icons.Rounded.Apps
+private fun tabIcon(pg: Page): ImageVector = when (pg) {
+    Page.MEDIA -> BarIcons.media
+    Page.CLIMATE, Page.BLINDS -> BarIcons.thermometer
+    Page.LIGHTS -> BarIcons.bulb
+    Page.TV, Page.APPS -> BarIcons.screen
 }
 
 /** The four tabs, in the order the DotKey big pill steps through them. */
 private val TABS = listOf(Page.MEDIA, Page.CLIMATE, Page.LIGHTS, Page.TV)
 
 /**
- * The top row, split 2:1 like the page and now playing below it:
- *  - left: the four tabs as one Astrion segmented control (recessed track, the open tab filled
- *    `selected`), with live badges: lights on (yellow) and the aircon setpoint;
- *  - right, over the player: the BÆOHUB wordmark (Astrion's baeoWordmark, Syne 700 + 400,
- *    0.318 em) and the push-to-talk voice button. Tap the wordmark for the Apps page, hold it
- *    2 s for Settings. A rose dot before it means HA is offline.
+ * The top row: four tab keys (the open one pressed in), with the inside temperature and the number
+ * of lights on; then the BÆOHUB wordmark over the right-hand column (tap = Hub, hold 2 s =
+ * Settings), the house status line ([HouseLineView]) and the push-to-talk button.
  */
 @Composable
-private fun TopBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, mic: Boolean, vs: VoiceState, modifier: Modifier) {
+private fun Header(page: Page, ents: EntityMap, c: Controller, mic: Boolean, vs: VoiceState) {
     val p = LocalPalette.current
-    val idx = TABS.indexOfFirst { it == page || (it == Page.CLIMATE && page == Page.BLINDS) }
-    var last by remember { mutableIntStateOf(0) }
-    if (idx >= 0) last = idx
-    val pos by animateFloatAsState(last.toFloat(), tween(220, easing = FastOutSlowInEasing), label = "tab")
-    val shown by animateFloatAsState(if (idx >= 0) 1f else 0f, tween(150), label = "tabShown")
     val litCount = remember(ents) { E.LAMPS.count { ents[it.light]?.isOn == true } }
-    val hvacOn = ents[E.CLIMATE]?.state.let { it != null && it != "off" && it != "unavailable" }
-    val hvacTemp = ents[E.CLIMATE]?.attrDouble("temperature")?.toInt()
-    val track = if (p.night) Color(0xFF181C1F) else p.raised
-
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BoxWithConstraints(Modifier.weight(2f).fillMaxHeight().clip(Round12).background(track).padding(4.dp)) {
-            val slot = maxWidth / TABS.size
-            Box(
-                Modifier.offset { IntOffset((slot * pos).roundToPx(), 0) }
-                    .width(slot).fillMaxHeight()
-                    .graphicsLayer { alpha = shown }
-                    .clip(Round10).background(p.selected),
-            )
-            Row(Modifier.fillMaxSize()) {
-                TABS.forEachIndexed { i, pg ->
-                    val near = ((1f - abs(pos - i)).coerceIn(0f, 1f)) * shown
-                    val active = near > 0.5f
-                    val fg = lerp(p.ink, p.onSelected, near)
-                    val ic = lerp(p.mute, p.onSelected, near)
-                    Row(
-                        Modifier.weight(1f).fillMaxHeight().tap { c.selectPage(pg) },
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(tabIcon(pg), null, Modifier.size(20.dp), tint = ic)
-                        Spacer(Modifier.width(8.dp))
-                        Txt(pg.label, T.label(17.sp, if (active) FontWeight.ExtraBold else FontWeight.SemiBold), fg, minSize = 13.sp)
-                        when {
-                            pg == Page.LIGHTS && litCount > 0 -> {
-                                Spacer(Modifier.width(8.dp))
-                                Box(
-                                    Modifier.height(22.dp).widthIn(min = 22.dp).clip(Pill).background(p.lightOn).padding(horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) { Txt("$litCount", T.reading(13.sp), p.onLightOn) }
-                            }
-                            pg == Page.CLIMATE && hvacOn && hvacTemp != null -> {
-                                Spacer(Modifier.width(8.dp))
-                                Box(
-                                    Modifier.height(22.dp).clip(Pill).background(if (active) p.onSelected.copy(alpha = 0.18f) else p.surface).padding(horizontal = 7.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) { Txt("${hvacTemp}°", T.reading(12.sp), if (active) p.onSelected else p.ink) }
-                            }
-                        }
-                    }
-                }
+    val inside = ents[E.CLIMATE]?.attrDouble("current_temperature")
+    TABS.forEachIndexed { i, pg ->
+        val open = pg == page || (pg == Page.CLIMATE && page == Page.BLINDS)
+        val shape = when (i) {
+            0 -> RoundedCornerShape(12.dp, 4.dp, 4.dp, 12.dp)
+            TABS.lastIndex -> RoundedCornerShape(4.dp, 12.dp, 12.dp, 4.dp)
+            else -> RoundedCornerShape(4.dp)
+        }
+        Row(
+            Modifier.at(24 + 200 * i, 12, 196, 44).then(if (open) Modifier.navDug(p, shape) else Modifier.clip(shape).background(p.raised)).tap { c.selectPage(pg) },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarIcon(tabIcon(pg), 20, if (open) p.onSelected else p.mute)
+            Txt(pg.label, T.name(open), if (open) p.onSelected else p.ink)
+            if (pg == Page.CLIMATE && inside != null) Txt(fmtTemp(inside), T.small(FontWeight.SemiBold), if (open) p.onSelected else p.mute)
+            if (pg == Page.LIGHTS && litCount > 0) Box(Modifier.size(20.dp).clip(CircleShape).background(p.lightOn), contentAlignment = Alignment.Center) {
+                Txt("$litCount", T.small(FontWeight.ExtraBold).copy(fontSize = 13.sp), p.onLightOn)
             }
         }
+    }
 
-        // Over the player: BÆOHUB + voice.
-        Row(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            val apps = page == Page.APPS
-            val offline = conn == ConnState.DISCONNECTED || conn == ConnState.AUTH_FAILED || conn == ConnState.ERROR || conn == ConnState.NOT_CONFIGURED
-            HoldArea(
-                2_000L,
-                onHeld = { c.requestSettings() },
-                onTap = { c.selectPage(Page.APPS) },
-                modifier = Modifier.weight(1f).fillMaxHeight().clip(Round12)
-                    .background(if (apps) p.selected else Color.Transparent),
-            ) {
-                Row(
-                    Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (offline) {
-                        Icon(Icons.Rounded.CloudOff, null, Modifier.size(16.dp), tint = p.bad)
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    androidx.compose.foundation.text.BasicText(
-                        baeoWordmark("BÆOHUB"),
-                        style = T.wordmark(Wordmark.HEADER).copy(color = if (apps) p.onSelected else p.mute),
-                        maxLines = 1,
-                    )
+    val hub = page == Page.APPS
+    HoldArea(
+        2_000L,
+        onHeld = { c.requestSettings() },
+        onTap = { c.selectPage(Page.APPS) },
+        modifier = Modifier.at(852, 12, 168, 44).then(if (hub) Modifier.navDug(p, Round12) else Modifier.clip(Round12)),
+    ) {
+        Row(Modifier.align(Alignment.CenterStart).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicText(
+                baeoWordmark("BÆOHUB"), style = T.wordmark(Wordmark.HEADER).copy(letterSpacing = 0.3.em, color = if (hub) p.onSelected else p.mute), maxLines = 1,
+            )
+        }
+    }
+    if (mic) {
+        val listening = vs.phase == VoicePhase.LISTENING
+        val micBg by animateColorAsState(if (listening) p.blush else p.raised, tween(150), label = "micBg")
+        Box(
+            Modifier.at(1356, 12, 44, 44).clip(CircleShape).background(micBg).pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    c.micDown()
+                    waitForUpOrCancellation()
+                    c.micUp()
                 }
-            }
-            if (mic) {
-                Spacer(Modifier.width(8.dp))
-                val listening = vs.phase == VoicePhase.LISTENING
-                val micBg by animateColorAsState(if (listening) p.blush else p.surface, tween(150), label = "micBg")
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(micBg)
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown()
-                                c.micDown()
-                                waitForUpOrCancellation()
-                                c.micUp()
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    MicGlyph(if (listening) p.onBlush else p.ink, 22.dp)
-                    if (vs.armed) Dot(p.accent, 6.dp, Modifier.align(Alignment.TopEnd).padding(6.dp))
-                }
-            }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            MicGlyph(if (listening) p.onBlush else p.ink)
+            if (vs.armed) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(6.dp).clip(CircleShape).background(p.accent))
         }
     }
 }
@@ -360,13 +278,13 @@ private fun TopBar(page: Page, ents: EntityMap, conn: ConnState, c: Controller, 
  * nameplate uses that size, the screensaver signature the remote's 16 sp footer size.
  */
 object Wordmark {
-    val HEADER = 22.sp
+    val HEADER = 20.sp
     val SCREENSAVER = 16.sp
 }
 
 /** Fires [onHeld] after a press of [holdMs]; a fill shows progress, letting go cancels (and is [onTap] if given). */
 @Composable
-fun HoldArea(holdMs: Long, onHeld: () -> Unit, modifier: Modifier = Modifier, fill: Color = LocalPalette.current.mist, onTap: (() -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+fun HoldArea(holdMs: Long, onHeld: () -> Unit, modifier: Modifier = Modifier, fill: Color = LocalPalette.current.accent, onTap: (() -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val fire = rememberUpdatedState(onHeld)
@@ -388,205 +306,103 @@ fun HoldArea(holdMs: Long, onHeld: () -> Unit, modifier: Modifier = Modifier, fi
             }
         },
     ) {
-        Box(Modifier.matchParentSize()) { Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(fill.copy(alpha = 0.7f))) }
+        Box(Modifier.matchParentSize()) { Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(fill.copy(alpha = 0.35f))) }
         content()
-    }
-}
-
-@Composable
-private fun Toast(msg: String, modifier: Modifier) {
-    val p = LocalPalette.current
-    Box(modifier.clip(RoundedCornerShape(50)).background(p.ink).padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Txt(msg, T.label(14.sp), p.bg)
     }
 }
 
 private fun localTime(ms: Long): String = Alerts.localTime(ms)
 
-/** The Club knob's work alarm popup, moved to the bar: knob press / tap = snooze, hold = stop. */
+/** The panel every alert sits in: beside the player on Media, the full width elsewhere. */
 @Composable
-private fun AlarmPopup(e: EntityMap, c: Controller, now: Long, modifier: Modifier) {
-    val p = LocalPalette.current
-    val start = Alerts.parseTime(e[E.WORK_START]?.state)
-    Row(
-        modifier.clip(Round12).background(p.blush).padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Txt(localTime(now), T.reading(52.sp), p.onBlush)
-        Column(Modifier.weight(1f)) {
-            Txt("Work alarm ringing", T.headline(20.sp), p.onBlush)
-            Txt(start?.let { "Work starts ${localTime(it)} · tap or press snoozes, hold stops" } ?: "Tap or press snoozes, hold stops", T.body(13.sp), p.onBlush)
-        }
-        BigButton("Snooze", Modifier.widthIn(min = 120.dp).fillMaxHeight(0.56f)) { c.alarmSnooze() }
-        HoldArea(
-            holdMs = 1_200L,
-            onHeld = { c.alarmStop() },
-            fill = Color(0xFF8E1F31),
-            modifier = Modifier.widthIn(min = 124.dp).fillMaxHeight(0.56f).clip(Round10).background(p.onBlush),
-        ) {
-            Column(Modifier.align(Alignment.Center).padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt("Stop", T.headline(18.sp), Color.White)
-                Txt("hold", T.body(11.sp), Color(0xFFF3D6DB))
-            }
-        }
-    }
+private fun AlertPlate(withPlayer: Boolean) = Plate(Modifier.at(24, 76, if (withPlayer) 796 else 1376, 192))
+
+/** An alert's button: a pill, filled for the main one. [holdMs] > 0 = press and hold. */
+@Composable
+private fun AlertButton(label: String, bg: Color, fg: Color, icon: ImageVector? = null, holdMs: Long = 0, onClick: () -> Unit) {
+    val m = Modifier.height(48.dp).widthIn(min = 116.dp).clip(Pill).background(bg)
+    if (holdMs > 0) HoldArea(holdMs, onHeld = onClick, modifier = m) { IconLabel(label, icon, Modifier.align(Alignment.Center).padding(horizontal = 24.dp), fg, chosen = true) }
+    else Box(m.tap(onClick = onClick), contentAlignment = Alignment.Center) { IconLabel(label, icon, Modifier.padding(horizontal = 24.dp), fg, chosen = true) }
 }
 
+/** The Club knob's work alarm popup, moved to the bar: knob press / tap = snooze, hold = stop. */
 @Composable
-private fun BigButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun AlarmPopup(e: EntityMap, c: Controller, now: Long, withPlayer: Boolean) {
     val p = LocalPalette.current
-    CenterBox(modifier.clip(Round10).background(p.onBlush).tap(onClick = onClick).padding(horizontal = 22.dp)) {
-        Txt(label, T.headline(18.sp), Color.White)
+    val start = Alerts.parseTime(e[E.WORK_START]?.state)
+    AlertPlate(withPlayer)
+    Eyebrow("Work alarm", Modifier.at(40, 92), color = p.rose)
+    Row(Modifier.at(40, 120), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Txt(localTime(now), T.number(), p.ink)
+        if (start != null) Txt("Work starts ${localTime(start)}", T.name(), p.mute, Modifier.padding(bottom = 7.dp))
+    }
+    Row(Modifier.at(40, 204), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        AlertButton("Snooze", p.blush, p.onBlush) { c.alarmSnooze() }
+        AlertButton("Hold to stop", p.raised, p.ink, holdMs = 1_200L) { c.alarmStop() }
     }
 }
 
 /**
- * Alerts overlay (VivoCube-aligned dark card with left severity stripe, fitted to the left 2/3
- * page area leaving Now Playing pinned): one card over the page, most urgent first ("· N more"
- * behind it). Doorbell cards show the intercom camera; non-camera alerts show a circular icon disc.
+ * One alert over the page, most urgent first ("· N more" behind it). The doorbell shows the
+ * intercom camera (tap to swap); the rest show an icon. Colour says how bad: accent for news,
+ * blush for a nudge, red for leaks, intruders and a jammed lock.
  */
 @Composable
-private fun AlertCard(a: Alert, more: Int, c: Controller, ha: HaApi, now: Long, modifier: Modifier) {
+private fun AlertCard(a: Alert, more: Int, c: Controller, ha: HaApi, withPlayer: Boolean) {
     val p = LocalPalette.current
-    val style = when (a.severity) {
-        Severity.ALARM -> AlertStyle(
-            stripe = p.bad,
-            wash = p.bad.copy(alpha = 0.14f),
-            discBg = p.bad.copy(alpha = 0.18f),
-            discFg = p.bad,
-            eyebrow = when (a.id) {
-                "leak" -> "ALERT · LEAK"
-                "intruder" -> "ALERT · INTRUDER"
-                "jammed" -> "ALERT · LOCK"
-                else -> "ALERT"
-            },
-            eyebrowFg = p.bad,
-            btnBg = p.bad,
-            btnFg = if (p.night) Color(0xFF3A1019) else Color.White,
-        )
-        Severity.WARNING -> AlertStyle(
-            stripe = p.blush,
-            wash = p.blush.copy(alpha = 0.14f),
-            discBg = p.blush,
-            discFg = p.onBlush,
-            eyebrow = if (a.id == "door") "SECURITY" else "NOTICE",
-            eyebrowFg = p.rose,
-            btnBg = p.blush,
-            btnFg = p.onBlush,
-        )
-        Severity.INFO -> AlertStyle(
-            stripe = p.accent,
-            wash = p.accent.copy(alpha = 0.12f),
-            discBg = p.raised,
-            discFg = p.accent,
-            eyebrow = if (a.id == "washer") "LAUNDRY" else "INFO",
-            eyebrowFg = p.accent,
-            btnBg = p.accent,
-            btnFg = p.onAccent,
-        )
+    val (tone, fill, onFill) = when (a.severity) {
+        Severity.ALARM -> Triple(p.bad, p.bad, if (p.night) Color(0xFF3A1019) else Color.White)
+        Severity.WARNING -> Triple(p.rose, p.blush, p.onBlush)
+        Severity.INFO -> Triple(p.accent, p.accent, p.onAccent)
     }
+    val section = when (a.id) {
+        "leak" -> "Leak"
+        "intruder" -> "Intruder"
+        "jammed" -> "Lock"
+        "door" -> "Front door"
+        "washer" -> "Laundry"
+        else -> if (a.cameras.isNotEmpty()) "Doorbell" else "Notice"
+    }
+    AlertPlate(withPlayer)
     var cam by remember(a.key) { mutableIntStateOf(0) }
-    Row(
-        modifier
-            .clip(Round16)
-            .background(p.surface)
-            .background(Brush.horizontalGradient(0f to style.wash, 0.45f to Color.Transparent)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Left severity accent stripe matching VivoCube cards.
-        Box(Modifier.width(6.dp).fillMaxHeight().background(style.stripe))
-        Row(
-            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (a.cameras.isNotEmpty()) {
-                val entity = a.cameras[cam % a.cameras.size]
-                Box(Modifier.fillMaxHeight().aspectRatio(4f / 3f).clip(Round12).tap { cam++ }) {
-                    CameraView(entity, ha, Modifier.fillMaxSize())
-                    Box(Modifier.align(Alignment.BottomStart).padding(6.dp).clip(Pill).background(Color(0xB8121E24)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Txt(if (entity == E.DOORBELL_CAMERA) "Entrance · tap for front door" else "Front door · tap for entrance", T.body(11.sp), Color.White)
-                    }
-                }
-            } else {
-                val icon = when (a.id) {
-                    "leak" -> Icons.Rounded.WaterDrop
-                    "washer" -> Icons.Rounded.LocalLaundryService
-                    "door" -> Icons.Rounded.LockOpen
-                    "intruder", "jammed" -> Icons.Rounded.Warning
-                    else -> Icons.Rounded.NotificationsActive
-                }
-                Box(
-                    Modifier.size(54.dp).clip(CircleShape).background(style.discBg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, null, Modifier.size(28.dp), tint = style.discFg)
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Txt(style.eyebrow, T.label(11.sp, FontWeight.ExtraBold).copy(letterSpacing = 0.14.em), style.eyebrowFg)
-                Txt(a.title, T.headline(22.sp), p.ink, minSize = 17.sp)
-                Txt(a.message + if (more > 0) " · $more more" else "", T.body(14.sp), p.mute, maxLines = 2)
-            }
-            a.actions.forEach { act ->
-                when {
-                    act.holdMs > 0 -> {
-                        HoldArea(
-                            act.holdMs,
-                            onHeld = { c.runAlertAction(a, act) },
-                            modifier = Modifier.height(50.dp).widthIn(min = 126.dp).clip(Pill).background(style.btnBg),
-                            fill = p.accent,
-                        ) {
-                            Column(Modifier.align(Alignment.Center).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Txt(act.label, T.label(15.sp, FontWeight.Bold), style.btnFg)
-                                Txt("hold", T.body(11.sp), style.btnFg.copy(alpha = 0.82f))
-                            }
-                        }
-                    }
-                    act.secondary -> {
-                        CenterBox(
-                            Modifier.height(50.dp).clip(Pill)
-                                .background(p.raised)
-                                .tap { c.runAlertAction(a, act) }
-                                .padding(horizontal = 16.dp),
-                        ) {
-                            Txt(act.label, T.label(14.sp, FontWeight.SemiBold), p.ink)
-                        }
-                    }
-                    else -> {
-                        CenterBox(
-                            Modifier.height(50.dp).widthIn(min = 112.dp).clip(Pill)
-                                .background(style.btnBg)
-                                .tap { c.runAlertAction(a, act) }
-                                .padding(horizontal = 18.dp),
-                        ) {
-                            Txt(act.label, T.label(15.sp, FontWeight.ExtraBold), style.btnFg)
-                        }
-                    }
-                }
-            }
-            CenterBox(
-                Modifier.height(50.dp).widthIn(min = 100.dp).clip(Pill)
-                    .background(p.raised)
-                    .tap { c.dismissAlert(a) }
-                    .padding(horizontal = 18.dp),
+    val x = if (a.cameras.isNotEmpty()) 356 else 112
+    if (a.cameras.isNotEmpty()) {
+        val entity = a.cameras[cam % a.cameras.size]
+        Box(Modifier.at(40, 92, 284, 160).clip(Round8).tap { cam++ }) {
+            CameraView(entity, ha, Modifier.fillMaxSize())
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(8.dp).height(34.dp).clip(Pill).background(Color(0xB80C0F11)).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Txt(if (a.snoozeMs != null) "Later" else "Dismiss", T.label(15.sp, FontWeight.SemiBold), p.ink)
+                BarIcon(BarIcons.swap, 14, Color(0xFFEDF2EF))
+                Txt(if (entity == E.DOORBELL_CAMERA) "Entrance" else "Front door", T.small(FontWeight.SemiBold), Color(0xFFEDF2EF))
             }
         }
+    } else Box(Modifier.at(40, 92, 48, 48).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+        BarIcon(when (a.id) {
+            "leak" -> BarIcons.dry
+            "washer" -> BarIcons.washer
+            "door" -> BarIcons.unlock
+            "intruder", "jammed" -> BarIcons.warning
+            else -> BarIcons.bell
+        }, 26, onFill)
+    }
+    val w = (if (withPlayer) 804 else 1384) - x
+    Eyebrow(section, Modifier.at(x, 92), color = tone)
+    Txt(a.title, T.title(), p.ink, Modifier.at(x, 112, w, 28), minSize = 17.sp)
+    Txt(a.message + if (more > 0) " · $more more" else "", T.small(), p.mute, Modifier.at(x, 144, w, 40), maxLines = 2)
+    Row(Modifier.at(x, 204), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        a.actions.forEach { act ->
+            val hold = act.holdMs > 0
+            AlertButton(
+                if (hold) "Hold to " + act.label.replaceFirstChar { it.lowercase() } else act.label,
+                if (act.secondary) p.raised else fill, if (act.secondary) p.ink else onFill,
+                icon = if (hold) BarIcons.unlock else null, holdMs = act.holdMs,
+            ) { c.runAlertAction(a, act) }
+        }
+        AlertButton(if (a.snoozeMs != null) "Later" else "Dismiss", p.raised, p.ink) { c.dismissAlert(a) }
     }
 }
-
-private data class AlertStyle(
-    val stripe: Color,
-    val wash: Color,
-    val discBg: Color,
-    val discFg: Color,
-    val eyebrow: String,
-    val eyebrowFg: Color,
-    val btnBg: Color,
-    val btnFg: Color,
-)
 
 /** An HA camera snapshot, refreshed every 2 s while shown. Placeholder offline / in the demo. */
 @Composable
@@ -611,34 +427,28 @@ fun CameraView(entity: String, ha: HaApi, modifier: Modifier = Modifier) {
 
 /** Assist push-to-talk / wake word: what it heard and what it said. Tap to close. */
 @Composable
-private fun VoiceCard(v: VoiceState, c: Controller, modifier: Modifier) {
+private fun VoiceCard(v: VoiceState, c: Controller, withPlayer: Boolean) {
     val p = LocalPalette.current
-    val err = v.phase == VoicePhase.ERROR
-    Row(
-        modifier.clip(Round16).background(p.surface)
-            .tap { c.voiceDismiss() }.padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Box(Modifier.size(62.dp).clip(CircleShape).background(if (v.phase == VoicePhase.LISTENING) p.blush else p.raised), contentAlignment = Alignment.Center) {
-            MicGlyph(if (v.phase == VoicePhase.LISTENING) p.onBlush else p.ink, 28.dp)
+    val listening = v.phase == VoicePhase.LISTENING
+    val w = (if (withPlayer) 804 else 1384) - 112
+    Plate(Modifier.at(24, 76, if (withPlayer) 796 else 1376, 192).clip(Round16).tap { c.voiceDismiss() })
+    Box(Modifier.at(40, 92, 48, 48).clip(CircleShape).background(if (listening) p.blush else p.raised), contentAlignment = Alignment.Center) {
+        MicGlyph(if (listening) p.onBlush else p.ink, 26.dp)
+    }
+    Eyebrow("Piks", Modifier.at(112, 92), color = p.accent)
+    Column(Modifier.at(112, 112, w, 140), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Txt(when (v.phase) {
+            VoicePhase.STARTING -> "Starting Piks…"
+            VoicePhase.LISTENING -> if (v.fromWakeWord) "Listening…" else "Listening… let go when you're done"
+            VoicePhase.PROCESSING -> "Thinking…"
+            VoicePhase.SPEAKING, VoicePhase.DONE -> v.reply.ifBlank { "Done" }
+            VoicePhase.ERROR -> v.error ?: "Voice didn't work"
+            VoicePhase.IDLE -> ""
+        }, T.title(), if (v.phase == VoicePhase.ERROR) p.bad else p.ink, maxLines = 3)
+        if (v.transcript.isNotBlank()) Txt("“${v.transcript}”", T.small(), p.mute, maxLines = 2)
+        if (listening) Box(Modifier.fillMaxWidth(0.6f).height(6.dp).clip(Pill).background(p.ringTrack)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(v.level.coerceIn(0.02f, 1f)).background(p.accent))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Txt(when (v.phase) {
-                VoicePhase.STARTING -> "Starting Piks…"
-                VoicePhase.LISTENING -> if (v.fromWakeWord) "Listening…" else "Listening… let go when you're done"
-                VoicePhase.PROCESSING -> "Thinking…"
-                VoicePhase.SPEAKING, VoicePhase.DONE -> v.reply.ifBlank { "Done" }
-                VoicePhase.ERROR -> v.error ?: "Voice didn't work"
-                VoicePhase.IDLE -> ""
-            }, T.headline(20.sp), if (err) p.bad else p.ink, maxLines = 2)
-            if (v.transcript.isNotBlank()) Txt("“${v.transcript}”", T.body(14.sp), p.mute, maxLines = 2)
-            if (v.phase == VoicePhase.LISTENING) {
-                Box(Modifier.fillMaxWidth(0.6f).height(6.dp).clip(Pill).background(p.raised)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(v.level.coerceIn(0.02f, 1f)).background(p.accent))
-                }
-            }
-        }
-        Txt("tap to close", T.body(12.sp), p.mute)
     }
 }
 
@@ -646,27 +456,23 @@ private fun VoiceCard(v: VoiceState, c: Controller, modifier: Modifier) {
 @Composable
 private fun PinPad(pin: PinPrompt, c: Controller) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxSize().background(p.bg).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) {}) {
+        Row(Modifier.at(24, 12, 1240, 44), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Txt(when (pin.mode) {
                 PinMode.SET -> "Choose a Settings PIN (4 to 8 digits)"
                 PinMode.CONFIRM -> "Same PIN again"
                 PinMode.ENTER -> "Settings PIN"
-            }, T.headline(20.sp), p.ink, Modifier.padding(start = 6.dp))
-            Txt("●".repeat(pin.entered.length).ifEmpty { " " }, T.reading(26.sp), p.accent)
-            Txt(pin.message ?: "", T.body(14.sp), p.rose, Modifier.weight(1f))
-            CenterBox(Modifier.width(106.dp).fillMaxHeight().clip(Pill).background(p.raised).tap { c.pinCancel() }) {
-                Txt("Cancel", T.label(15.sp, FontWeight.Bold), p.ink)
-            }
+            }, T.title(), p.ink)
+            repeat(pin.entered.length) { Box(Modifier.size(10.dp).clip(CircleShape).background(p.accent)) }
+            Txt(pin.message ?: "", T.small(), p.rose)
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PillKey("Cancel", modifier = Modifier.at(1292, 12, 108, 44)) { c.pinCancel() }
+        Row(Modifier.at(24, 76, 1376, 192), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             "1234567890".forEach { d ->
-                CenterBox(Modifier.weight(1f).fillMaxHeight().clip(Round14).background(p.surface).tap { c.pinDigit(d) }) {
-                    Txt(d.toString(), T.reading(34.sp), p.ink)
-                }
+                CenterBox(Modifier.weight(1f).fillMaxHeight().clip(Round12).background(p.raised).tap { c.pinDigit(d) }) { Txt(d.toString(), T.number(40), p.ink) }
             }
-            CenterBox(Modifier.weight(1.2f).fillMaxHeight().clip(Round14).background(p.raised).tap { c.pinBackspace() }) { Txt("Delete", T.label(16.sp), p.ink) }
-            CenterBox(Modifier.weight(1.2f).fillMaxHeight().clip(Round14).background(p.accent).tap { c.pinSubmit() }) { Txt("OK", T.headline(20.sp), p.onAccent) }
+            CenterBox(Modifier.weight(1.2f).fillMaxHeight().clip(Round12).background(p.grey).tap { c.pinBackspace() }) { Txt("Delete", T.name(), p.ink) }
+            CenterBox(Modifier.weight(1.2f).fillMaxHeight().clip(Round12).background(p.accent).tap { c.pinSubmit() }) { Txt("OK", T.title(), p.onAccent) }
         }
     }
 }

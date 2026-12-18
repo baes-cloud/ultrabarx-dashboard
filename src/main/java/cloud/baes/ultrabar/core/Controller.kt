@@ -60,6 +60,10 @@ data class UiState(
     val roomVolumes: Map<Int, Double> = emptyMap(),
     /** Light popup (long press on a lamp tile, B8): index into [E.LAMPS], null = closed. */
     val lightPopup: Int? = null,
+    /** The Up next panel (the player's list button) over the Media page. */
+    val queueShown: Boolean = false,
+    /** What it lists; null = still asking. */
+    val queue: UpNext? = null,
     /** What the popup is sending, shown until HA catches up. */
     val lightEdit: LightEdit = LightEdit(),
 )
@@ -178,7 +182,7 @@ class Controller(
         val b = browser ?: return
         hideVolume()
         plex?.hide()
-        _state.update { it.copy(page = Page.MEDIA, pickIndex = null, lightPopup = null) }
+        _state.update { it.copy(page = Page.MEDIA, pickIndex = null, lightPopup = null, queueShown = false) }
         b.open(at)
     }
 
@@ -190,7 +194,7 @@ class Controller(
         val p = plex ?: return
         hideVolume()
         browser?.hide()
-        _state.update { it.copy(page = Page.TV, pickIndex = null, lightPopup = null) }
+        _state.update { it.copy(page = Page.TV, pickIndex = null, lightPopup = null, queueShown = false) }
         p.open(at)
     }
 
@@ -404,7 +408,7 @@ class Controller(
         hideVolume()
         browser?.clear()
         plex?.clear()
-        _state.update { it.copy(screensaver = true, screenOff = off || it.screenOff, page = Page.MEDIA, pickIndex = null, lightPopup = null) }
+        _state.update { it.copy(screensaver = true, screenOff = off || it.screenOff, page = Page.MEDIA, pickIndex = null, lightPopup = null, queueShown = false) }
     }
 
     /** SenseCube single tap ("baeo.wake"): wake the bar and go back to Media. */
@@ -444,6 +448,7 @@ class Controller(
             voice?.busy == true || voiceShownForBack -> { voiceDismiss(); return "voice" }
             st.volumeShown -> { hideVolume(); return "volume" }
             st.lightPopup != null -> { closeLight(); return "light" }
+            st.queueShown -> { closeQueue(); return "queue" }
             st.pickIndex != null -> { closePlaylists(); return "playlists" }
             st.page == Page.MEDIA && browser?.isOpen == true -> { browser?.back(); return "browser" }
             st.page == Page.TV && plex?.isOpen == true -> { plex?.back(); return "plex" }
@@ -483,7 +488,7 @@ class Controller(
                 p == Page.TV -> px.showIfHidden()
             }
         }
-        _state.update { it.copy(page = p, pickIndex = null, lightPopup = if (p == it.page) it.lightPopup else null) }
+        _state.update { it.copy(page = p, pickIndex = null, queueShown = false, lightPopup = if (p == it.page) it.lightPopup else null) }
     }
 
     fun cyclePage() {
@@ -588,7 +593,33 @@ class Controller(
         hideVolume()
         browser?.close()
         plex?.close()
-        _state.update { it.copy(page = Page.MEDIA, pickIndex = it.lastMix ?: 0, lightPopup = null) }
+        _state.update { it.copy(page = Page.MEDIA, pickIndex = it.lastMix ?: 0, lightPopup = null, queueShown = false) }
+    }
+
+    // Up next ---------------------------------------------------------------------------------
+
+    fun toggleQueue() {
+        touch()
+        if (_state.value.queueShown) { closeQueue(); return }
+        hideVolume()
+        _state.update { it.copy(queueShown = true, queue = null, pickIndex = null) }
+    }
+
+    fun closeQueue() = _state.update { it.copy(queueShown = false) }
+
+    /** Asks Sonos and Music Assistant what's queued (read-only). The panel calls it when it opens and on every new track. */
+    suspend fun loadQueue() {
+        val ma = browser?.state?.value?.roomEntity("Club") ?: E.MA_PLAYERS.first()
+        val sonos = ha.callWithResponse("sonos", "get_queue", listOf(E.PLAYER))?.get(E.PLAYER) as? kotlinx.serialization.json.JsonArray
+        val maQueue = ha.callWithResponse("music_assistant", "get_queue", listOf(ma))?.get(ma) as? kotlinx.serialization.json.JsonObject
+        _state.update { it.copy(queue = UpNextParser.parse(ents[E.PLAYER], sonos, maQueue)) }
+    }
+
+    /** A tap on a track: jumps the Sonos queue to it. */
+    fun playQueueItem(item: UpNextItem) {
+        touch()
+        call("sonos", "play_queue", E.PLAYER, item.title, "queue_position" to (item.position ?: return))
+        toast("Playing ${item.title}")
     }
 
     fun closePlaylists() = _state.update { it.copy(pickIndex = null) }
@@ -742,7 +773,19 @@ class Controller(
         val haVol = ents[E.PLAYER]?.attrDouble("volume_level") ?: 0.0
         val base = _state.value.volume ?: haVol
         if (_state.value.volume == null) volSent = haVol
-        val v = ((base + n * VOLUME_STEP) * 100).roundToInt().coerceIn(0, 100) / 100.0
+        sendVolume(((base + n * VOLUME_STEP) * 100).roundToInt().coerceIn(0, 100) / 100.0, haVol, showToast)
+    }
+
+    /** Dragging the Club dial: the Club to [level] (0..1), grouped rooms move with it as they do on the knob. */
+    fun setClubVolume(level: Double) {
+        touch()
+        bumpVolumePopup()
+        val haVol = ents[E.PLAYER]?.attrDouble("volume_level") ?: return
+        if (_state.value.volume == null) volSent = haVol
+        sendVolume((level * 100).roundToInt().coerceIn(0, 100) / 100.0, haVol, showToast = false)
+    }
+
+    private fun sendVolume(v: Double, haVol: Double, showToast: Boolean) {
         _state.update { it.copy(volume = v) }
         if (showToast) toast("Volume ${(v * 100).roundToInt()}")
         volClearJob?.cancel()
@@ -892,7 +935,7 @@ class Controller(
     fun toggleSofaBlinds() {
         touch()
         val open = (blindOpenPct(0) ?: 0) >= 50
-        pressButton(E.BLINDS_TOGGLE, "Sofa blinds")
+        pressButton(E.BLINDS_TOGGLE, "Blackout blinds")
         _state.update { it.copy(blindTargets = it.blindTargets + (0 to if (open) 0 else 100)) }
         toast(if (open) "Closing sofa blinds" else "Opening sofa blinds")
     }
@@ -1016,6 +1059,19 @@ class Controller(
 
     fun lightsOff() { pressButton(E.LIGHTS_OFF, "Lights off"); toast("All lights off") }
 
+    /** The lights that are on in [a] right now. */
+    fun areaLightsOn(a: E.LightArea): List<String> = a.lights.filter { ents[it]?.isOn == true }
+
+    /** A room tile on the Lights page: turns off what's on there, and only that. */
+    fun areaLightsOff(i: Int) {
+        val a = E.LIGHT_AREAS.getOrNull(i) ?: return
+        touch()
+        val on = areaLightsOn(a)
+        if (on.isEmpty()) { toast("${a.name} lights are already off"); return }
+        call("light", "turn_off", null, "${a.name} lights off", "entity_id" to on)
+        toast("${a.name} lights off")
+    }
+
     fun lightsOffOutsideClub() {
         touch()
         call("light", "turn_off", null, "Lights off outside club", "entity_id" to E.NON_CLUB_LIGHTS)
@@ -1023,6 +1079,15 @@ class Controller(
     }
 
     // TV ------------------------------------------------------------------------------------
+
+    /** Club TV / Bed TV tile: on if it's off, off if it's on. The script decides from HA's own state. */
+    fun toggleClubTv() = toggleTv(E.CLUB_TV_TOGGLE, "Club TV", E.clubTvOn(ents))
+    fun toggleBedTv() = toggleTv(E.BED_TV_TOGGLE, "Bed TV", E.bedTvOn(ents))
+    private fun toggleTv(script: String, name: String, on: Boolean) {
+        touch()
+        call("script", script, null, name)
+        toast("Turning $name ${if (on) "off" else "on"}")
+    }
 
     fun tvPress(button: String, label: String) {
         pressButton(button, label)

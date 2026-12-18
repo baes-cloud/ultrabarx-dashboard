@@ -6,63 +6,58 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.DarkMode
-import cloud.baes.ultrabar.core.Page
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cloud.baes.ultrabar.core.AppTile
 import cloud.baes.ultrabar.core.Controller
 import cloud.baes.ultrabar.core.E
+import cloud.baes.ultrabar.core.Page
 import cloud.baes.ultrabar.core.Settings
 import cloud.baes.ultrabar.core.UiState
 import cloud.baes.ultrabar.core.fmtTemp
-import cloud.baes.ultrabar.core.stopLabel
 import cloud.baes.ultrabar.ha.EntityMap
 import kotlin.math.roundToInt
 
-private val Gap = 8.dp
+/*
+ * The pages, each drawn straight on the 1424 x 280 canvas (with Bae's changes
+ * of 2026-12-18). Left tiles sit on seven columns of 100, 16 apart, from 24 to 820.
+ */
+
+private fun col(i: Int) = 24 + 116 * i
 
 // ---- Media ---------------------------------------------------------------------------------
 
-/**
- * Media (v1.2.0, Bae 2026-12-18): Library first, then the favourite mixes, in one big row; under
- * it a slim rooms strip: BÆOLINK (music follows you), the four rooms (tap to join or leave, the
- * volume shows when joined) and Unjoin all. The direct Sets tile is gone: Sets lives in Library.
- */
+/** Media: where it plays on top, then Library and the shortcuts. The player is beside it ([NowPlaying]). */
 @Composable
 fun MediaPage(e: EntityMap, ui: UiState, c: Controller) {
     val p = LocalPalette.current
@@ -74,160 +69,103 @@ fun MediaPage(e: EntityMap, ui: UiState, c: Controller) {
         BrowserPanel(b, bs, c, playingId)
         return
     }
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Gap)) {
-        if (ui.pickIndex != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt("Playlists", T.headline(20.sp), p.ink)
-                Spacer(Modifier.width(12.dp))
-                Txt("Turn to choose, press to play, hold to close", T.body(15.sp), p.mute)
-            }
+    if (ui.pickIndex != null) {
+        Row(Modifier.at(24, 86, 796, 28), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Txt("Playlists", T.title(), p.ink)
+            Txt("Turn to choose, press to play, hold to close", T.small(), p.mute)
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            if (b != null && ui.pickIndex == null) {
-                LibraryTile(Modifier.weight(1f).fillMaxHeight()) { c.openBrowser() }
-            }
-            E.MIXES.forEachIndexed { i, m ->
-                MixTile(m.name, Modifier.weight(1f).fillMaxHeight(), playing = ui.lastMix == i && playing,
-                    picked = ui.pickIndex == i) { c.playMix(i) }
-            }
-        }
-        if (ui.pickIndex == null) RoomsStrip(e, c, Modifier.fillMaxWidth().height(50.dp))
+    } else Zones(e, c)
+    if (b != null && ui.pickIndex == null) LibraryTile(Modifier.at(col(0), 140, 100, 128)) { c.openBrowser() }
+    E.MIXES.forEachIndexed { i, m ->
+        MixTile(m.name, Modifier.at(col(i + 1), 140, 100, 128), playing = ui.lastMix == i && playing, picked = ui.pickIndex == i) { c.playMix(i) }
     }
 }
 
-/** BÆOLINK toggle, room join pills and Unjoin all, one slim row. */
+/** BÆOLINK (music follows you), the four rooms as one track where any number can be lit, and Unjoin. */
 @Composable
-private fun RoomsStrip(e: EntityMap, c: Controller, modifier: Modifier) {
+private fun Zones(e: EntityMap, c: Controller) {
     val p = LocalPalette.current
-    val link = e[E.MUSIC_FOLLOWS]?.isOn == true
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        // BÆOLINK: the Astrion Zones card's wordmark toggle, small.
-        Row(
-            Modifier.fillMaxHeight().clip(Round12).background(p.mist).tap { c.toggleBaeoLink() }.padding(start = 14.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            androidx.compose.foundation.text.BasicText(
-                baeoWordmark("BÆOLINK"),
-                style = T.wordmark(14.sp).copy(color = if (p.night) p.bg else p.ink),
-                maxLines = 1,
-            )
-            MiniSwitch(link, onTrack = if (p.night) p.bg else p.accent, onKnob = if (p.night) p.accent else p.onAccent)
-        }
+    Row(
+        Modifier.at(24, 76, 160, 48).clip(Round12).background(p.raised).tap { c.toggleBaeoLink() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    ) {
+        Txt("BÆOLINK", T.wordmark(13.sp).copy(fontWeight = FontWeight.Bold, letterSpacing = 0.12.em), p.ink)
+        MiniSwitch(e[E.MUSIC_FOLLOWS]?.isOn == true)
+    }
+    Track(Modifier.at(200, 76, 504, 48), ground = true) {
         E.ROOMS.forEachIndexed { i, r ->
             val joined = c.roomJoined(i, e)
             val vol = c.roomVolume(i, e)?.let { (it * 100).roundToInt() }
-            Row(
-                Modifier.weight(1f).fillMaxHeight().clip(Round12)
-                    .background(if (joined) p.selected else p.surface)
-                    .tapOrHold(onClick = { c.toggleRoom(i) }, onLongClick = { c.openRoomVolume(i) })
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(BarIcons.speaker, null, Modifier.size(17.dp), tint = if (joined) p.onSelected else p.mute)
-                Txt(r.short, T.label(17.sp, FontWeight.Bold), if (joined) p.onSelected else p.ink, Modifier.weight(1f), minSize = 13.sp)
-                Txt(if (joined) (vol?.toString() ?: "on") else "Join", T.label(15.sp, FontWeight.SemiBold), if (joined) p.onSelected else p.mute)
+            Segment(joined, onClick = { c.toggleRoom(i) }, onLongClick = { c.openRoomVolume(i) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Txt(r.short, T.name(joined), if (joined) p.onInk else p.ink)
+                    if (joined && vol != null) Txt("$vol", T.name(true), p.onInk)
+                }
             }
         }
-        Row(
-            Modifier.fillMaxHeight().clip(Round12).background(p.blush).tap { c.unjoinAll() }.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Icon(BarIcons.unjoin, null, Modifier.size(18.dp), tint = p.onBlush)
-            Txt("Unjoin all", T.label(15.sp, FontWeight.Bold), p.onBlush)
-        }
+    }
+    Box(Modifier.at(720, 76, 100, 48).clip(Round12).background(p.grey).tap { c.unjoinAll() }, contentAlignment = Alignment.Center) {
+        IconLabel("Unjoin", BarIcons.unjoin)
     }
 }
 
-/**
- * Library (Bae, 2026-12-18): harbour tile with a crate of records drawn behind the name, three
- * vinyl discs fanned out of their sleeves, so it reads as "the whole collection", not one mix.
- */
+/** Library: a crate of records in a fine outline on the page itself, "the whole collection" next to the covers. */
 @Composable
 fun LibraryTile(modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val fg = p.onAccent
-    Box(modifier.clip(Round12).background(p.harbour).tap(onClick = onClick)) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawRecordCrate(p) }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 11.dp)) {
-            Txt("Library", T.label(19.sp, FontWeight.Bold), fg, minSize = 14.sp)
-            Txt("Browse all", T.body(15.sp).copy(fontWeight = FontWeight.SemiBold), fg.copy(alpha = 0.85f), minSize = 12.sp)
-        }
+    Box(modifier.clip(Round12).border(1.25.dp, p.ink.copy(alpha = 0.30f), Round12).tap(onClick = onClick)) {
+        Canvas(Modifier.align(Alignment.TopCenter).padding(top = 24.dp).size(84.dp, 46.dp)) { drawRecordCrate(p) }
+        Txt("Library", T.name(), p.ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
     }
 }
 
-/** A record crate in the top of the tile: three records standing up out of a crate, coloured labels showing. */
+/** Three records standing up out of a crate, coloured labels showing, centred in the canvas. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRecordCrate(p: Palette) {
-    val w = size.width; val h = size.height
-    val r = (w * 0.21f).coerceAtMost(h * 0.16f)
-    val vinyl = Color(0xFF121E24)
+    val r = minOf(size.width * 0.235f, size.height / 2.3f)
+    val vinyl = if (p.night) Color(0xFF46535A) else Color(0xFF121E24)
     val labels = listOf(p.blush, Color(0xFFE3E5B0), p.mist)
-    val crateTop = h * 0.10f + r * 1.25f
+    val top = (size.height - r * 2.3f) / 2
     for (k in 0 until 3) {
-        val c = androidx.compose.ui.geometry.Offset(w * (0.30f + 0.20f * k), h * 0.10f + r + r * 0.10f * (k % 2))
+        val c = Offset(size.width / 2 + r * 0.95f * (k - 1), top + r + r * 0.10f * (k % 2))
         drawCircle(vinyl, r, c)
-        for (g in 1..3) drawCircle(Color.White.copy(alpha = 0.12f), r * (0.52f + 0.14f * g), c,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.03f))
+        for (g in 1..3) drawCircle(Color.White.copy(alpha = 0.14f), r * (0.46f + 0.15f * g), c, style = Stroke(width = r * 0.035f))
         drawCircle(labels[k], r * 0.36f, c)
         drawCircle(vinyl, r * 0.07f, c)
     }
     // The crate's front, with a hand slot.
-    val left = w * 0.10f; val cw = w * 0.80f; val ch = r * 1.05f
-    drawRoundRect(Color(0xFF2F3E4C), topLeft = androidx.compose.ui.geometry.Offset(left, crateTop),
-        size = androidx.compose.ui.geometry.Size(cw, ch), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.18f))
-    drawRoundRect(Color.White.copy(alpha = 0.22f), topLeft = androidx.compose.ui.geometry.Offset(left + cw * 0.32f, crateTop + ch * 0.30f),
-        size = androidx.compose.ui.geometry.Size(cw * 0.36f, ch * 0.22f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(ch * 0.11f))
+    val cw = r * 4.1f; val left = (size.width - cw) / 2; val crateTop = top + r * 1.22f; val ch = r * 1.08f
+    drawRoundRect(if (p.night) p.harbour else Color(0xFF2F3E4C), topLeft = Offset(left, crateTop), size = Size(cw, ch),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * 0.18f))
+    drawRoundRect((if (p.night) p.bg else Color.White).copy(alpha = if (p.night) 0.45f else 0.24f), topLeft = Offset(left + cw * 0.32f, crateTop + ch * 0.32f),
+        size = Size(cw * 0.36f, ch * 0.22f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(ch * 0.11f))
 }
 
-/** A small on/off switch (Astrion BÆOLINK card): accent track when on. Display only; the row is the target. */
+/** A small on/off switch. Display only; its key is the target. */
 @Composable
-fun MiniSwitch(on: Boolean, onTrack: Color? = null, onKnob: Color? = null) {
+fun MiniSwitch(on: Boolean) {
     val p = LocalPalette.current
     Box(
-        Modifier.width(38.dp).height(22.dp).clip(RoundedCornerShape(50)).background(if (on) (onTrack ?: p.accent) else p.raised).padding(3.dp),
+        Modifier.size(40.dp, 24.dp).clip(RoundPill).background(if (on) p.accent else p.wellPanel).padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.size(16.dp).clip(CircleShape).background(if (on) (onKnob ?: p.onAccent) else p.mute))
-    }
+    ) { Box(Modifier.size(18.dp).clip(CircleShape).background(if (on) p.onAccent else p.mute)) }
 }
 
-/**
- * A mix shortcut: its cover fills the tile (MixArt, or a Sea glass gradient with a music icon
- * when there is none), the name big on a crisp dark bottom band. Playing = accent frame and
- * a "Playing" pill; picked in the Playlists picker = a light frame.
- */
+/** A mix shortcut: its cover under an even dark veil, the name in the middle. Playing = a fine accent outline, picked with the knob = a light one. */
 @Composable
 fun MixTile(name: String, modifier: Modifier, playing: Boolean, picked: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     val art = MixArt.res(name)
     Box(
-        modifier.clip(Round12).background(p.surface)
-            .then(when {
-                picked -> Modifier.border(2.5.dp, p.ink, Round12)
-                playing -> Modifier.border(2.5.dp, p.accent, Round12)
-                else -> Modifier
-            })
+        modifier.clip(Round12)
+            .then(if (picked) Modifier.border(2.5.dp, p.ink, Round12) else if (playing) Modifier.border(2.dp, Color(0xFF8CBDB5), Round12) else Modifier)
             .tap(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        if (art != null) {
-            Image(painterResource(art), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
-            GeneratedTile(name, Modifier.fillMaxSize())
-        }
-        // Deep bottom scrim band so the mix name stays crisp over busy artwork.
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(0.40f to Color.Transparent, 0.74f to Color(0xB0121E24), 1f to Color(0xE6121E24)),
-            ),
-        )
-        Txt(name, T.headline(20.sp), Color(0xFFEDF2EF), Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 8.dp, bottom = 8.dp), minSize = Sz.titleMin)
-        if (playing) {
-            Box(Modifier.align(Alignment.TopStart).padding(7.dp).clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Txt("Playing", T.label(11.sp, FontWeight.ExtraBold), p.onAccent)
-            }
-        }
+        if (art != null) Image(painterResource(art), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else GeneratedTile(name, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Color(0x800E1214)))
+        Txt(name, T.cover(), Color.White, Modifier.padding(horizontal = 6.dp), minSize = 14.sp)
     }
 }
 
@@ -237,171 +175,88 @@ private val HVAC = listOf("off" to "Off", "cool" to "Cool", "heat" to "Heat", "f
 private val FAN = listOf("low" to "Low", "medium" to "Med", "high" to "High", "auto" to "Auto")
 
 /**
- * Climate and the blinds on one full-width page (v1.2.0, Bae): the aircon card on the left
- * (setpoint ring, inside temperature, mode and fan as Astrion segmented controls) and the blinds
- * card on the right. The knob turns whatever was touched last: the setpoint (Page.CLIMATE) or the
- * picked blind (Page.BLINDS); the focused card carries a thin accent edge and a "knob" hint.
+ * Climate in a panel, the blinds on the page beside it, all on the same two rows. The knob turns
+ * whatever was touched last: the setpoint (Page.CLIMATE) or the picked blind (Page.BLINDS), whose
+ * title then carries the accent dot.
  */
 @Composable
 fun ClimatePage(e: EntityMap, ui: UiState, c: Controller) {
     val p = LocalPalette.current
     val ac = e[E.CLIMATE]
-    val sp = ui.setpoint ?: ac?.attrDouble("temperature")
-    val inside = ac?.attrDouble("current_temperature")
     val mode = ac?.state ?: "unavailable"
     val fan = ac?.attrString("fan_mode")
-    val balconyOpen = e[E.BALCONY_DOOR]?.isOn == true
-    val knobOnBlinds = ui.page == Page.BLINDS
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        // Aircon card
-        Row(
-            Modifier.weight(1.2f).fillMaxHeight().clip(Round16).background(p.surface)
-                .then(if (!knobOnBlinds) Modifier.border(1.5.dp, p.accent.copy(alpha = 0.55f), Round16) else Modifier)
-                .tap { c.focusClimate() }
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SetpointDial(sp, pending = ui.setpoint != null, modeLabel(mode), Modifier.fillMaxHeight().aspectRatio(1f))
-            Column(Modifier.width(118.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Txt("INSIDE", T.eyebrow(), p.mute)
-                    Txt(inside?.let { fmtTemp(it) } ?: "--", T.reading(40.sp), p.ink)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (balconyOpen) {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(p.blush).padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(BarIcons.balcony, null, Modifier.size(14.dp), tint = p.onBlush)
-                            Txt("Balcony open", T.label(12.sp, FontWeight.Bold), p.onBlush)
-                        }
-                    } else {
-                        Txt("Balcony shut", T.body(15.sp), p.mute)
-                    }
-                    if (!knobOnBlinds) KnobHint("knob: setpoint")
-                }
-            }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Eyebrow("Mode")
-                Segmented(HVAC.map { (k, l) -> l to BarIcons.hvac[k] }, HVAC.indexOfFirst { it.first == mode }.takeIf { it >= 0 },
-                    Modifier.fillMaxWidth().weight(1f), textSize = 18.sp) { c.setHvac(HVAC[it].first) }
-                Spacer(Modifier.height(2.dp))
-                Eyebrow("Fan speed")
-                Segmented(FAN.map { (k, l) -> l to BarIcons.fan[k] }, FAN.indexOfFirst { it.first == fan }.takeIf { it >= 0 },
-                    Modifier.fillMaxWidth().weight(1f), textSize = 18.sp) { c.setFan(FAN[it].first) }
-            }
-        }
-        BlindsCard(e, ui, c, knobOnBlinds, Modifier.weight(1f).fillMaxHeight())
+    Plate(Modifier.at(24, 76, 796, 192).clip(Round16).tap { c.focusClimate() })
+    SetpointDial(ui.setpoint ?: ac?.attrDouble("temperature"), ac?.attrDouble("current_temperature"), pending = ui.setpoint != null, mode, Modifier.at(40, 92, 160, 160))
+    Eyebrow("Mode", Modifier.at(276, 92))
+    Segmented(HVAC.map { (k, l) -> l to BarIcons.hvac[k] }, HVAC.indexOfFirst { it.first == mode }.takeIf { it >= 0 }, Modifier.at(276, 116, 528, 48)) { c.setHvac(HVAC[it].first) }
+    Eyebrow("Fan speed", Modifier.at(276, 180))
+    Segmented(FAN.map { it.second to null }, FAN.indexOfFirst { it.first == fan }.takeIf { it >= 0 }, Modifier.at(276, 204, 424, 48)) { c.setFan(FAN[it].first) }
+    // A reading, not a control, so no well.
+    val open = e[E.BALCONY_DOOR]?.isOn == true
+    Eyebrow("Balcony", Modifier.at(720, 180))
+    Row(Modifier.at(720, 204, 84, 48), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BarIcon(BarIcons.door, 18, if (open) p.rose else p.mute)
+        Txt(if (open) "Open" else "Shut", T.name(open), if (open) p.rose else p.ink)
     }
+
+    E.BLINDS.forEachIndexed { i, b -> BlindRow(i, b, 92 + 88 * i, e, ui, c, knob = ui.page == Page.BLINDS && ui.selectedBlind == i) }
+    Txt("ALL BLINDS", T.section().copy(textAlign = TextAlign.Center, letterSpacing = 0.10.em), p.mute, Modifier.at(1284, 92, 120, 16))
+    WellKey("Open", BarIcons.blindsOpen, Modifier.at(1288, 116, 112, 48), ground = true) { c.openBlinds() }
+    WellKey("Close", BarIcons.blindsClosed, Modifier.at(1288, 204, 112, 48), ground = true) { c.closeBlinds() }
 }
 
+/** What it's set to, filling the ring; what it is inside, in the gap and as the dot on the same scale. */
 @Composable
-private fun KnobHint(text: String) {
+private fun SetpointDial(sp: Double?, inside: Double?, pending: Boolean, mode: String, modifier: Modifier) {
     val p = LocalPalette.current
-    Box(Modifier.clip(RoundedCornerShape(50)).background(p.raised).padding(horizontal = 8.dp, vertical = 3.dp)) {
-        Txt(text, T.label(13.sp), p.mute)
-    }
-}
-
-private fun modeLabel(mode: String) = HVAC.firstOrNull { it.first == mode }?.second ?: mode.replaceFirstChar { it.uppercase() }
-
-/** The setpoint ring; with no setpoint (Fan, Off) it shows the mode word instead of a dash. */
-@Composable
-private fun SetpointDial(sp: Double?, pending: Boolean, mode: String, modifier: Modifier) {
-    val p = LocalPalette.current
-    val frac = sp?.let { ((it - E.SETPOINT_MIN) / (E.SETPOINT_MAX - E.SETPOINT_MIN)).toFloat().coerceIn(0f, 1f) } ?: 0f
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-            val stroke = 10.dp.toPx()
-            val inset = stroke / 2
-            val s = Size(size.minDimension - stroke, size.minDimension - stroke)
-            val o = Offset((size.width - s.width) / 2, (size.height - s.height) / 2).let { if (it.x < inset) Offset(inset, inset) else it }
-            drawArc(p.raised, 135f, 270f, false, o, s, style = Stroke(stroke, cap = StrokeCap.Round))
-            if (sp != null) drawArc(if (pending) p.sea else p.accent, 135f, 270f * frac, false, o, s, style = Stroke(stroke, cap = StrokeCap.Round))
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (sp != null) {
-                Txt(fmtTemp(sp), T.bigLight(40.sp), p.ink)
-                Txt("SET", T.eyebrow(), p.mute)
-            } else {
-                Txt(mode, T.headline(20.sp), p.mute, minSize = 14.sp)
+    fun frac(t: Double) = ((t - E.SETPOINT_MIN) / (E.SETPOINT_MAX - E.SETPOINT_MIN)).toFloat().coerceIn(0f, 1f)
+    val off = mode == "off" || mode == "unavailable"
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            ring(p.ringTrack, if (pending) p.sea else p.accent, if (off) null else sp?.let(::frac))
+            if (inside != null) {
+                val r = (size.minDimension - 8.dp.toPx()) / 2
+                val a = Math.toRadians((135f + 270f * frac(inside)).toDouble())
+                val at = Offset(center.x + r * kotlin.math.cos(a).toFloat(), center.y + r * kotlin.math.sin(a).toFloat())
+                drawCircle(p.surface, 7.dp.toPx(), at)
+                drawCircle(p.ink, 4.dp.toPx(), at)
             }
+        }
+        Txt(
+            sp?.let { fmtTemp(it) } ?: "--", T.number(60).copy(textAlign = TextAlign.Center), if (off || sp == null) p.mute else p.ink,
+            Modifier.align(Alignment.Center).absoluteNudge(4).width(132.dp), minSize = 40.sp,
+        )
+        if (inside != null) Row(Modifier.align(Alignment.BottomCenter).height(18.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Txt("Inside", T.small(), p.mute)
+            Txt(fmtTemp(inside), T.small(FontWeight.Bold), p.ink)
         }
     }
 }
 
-/** The two blinds: name, where it is, and a segmented row of stops; Open all / Close all on top. */
+/** The degree sign hangs off to the right, so the digits look centred only when pushed back. */
+private fun Modifier.absoluteNudge(x: Int) = this.then(Modifier.at(x, -2))
+
+/** One blind: its name, then the stops. Where it is gets words only when no stop is lit. */
 @Composable
-private fun BlindsCard(e: EntityMap, ui: UiState, c: Controller, knobOnBlinds: Boolean, modifier: Modifier) {
+private fun BlindRow(i: Int, b: E.Blind, y: Int, e: EntityMap, ui: UiState, c: Controller, knob: Boolean) {
     val p = LocalPalette.current
-    Column(
-        modifier.clip(Round16).background(p.surface).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Eyebrow("Blinds", Modifier.weight(1f))
-            SmallPill("Open all", BarIcons.blindsOpen, big = true) { c.openBlinds() }
-            SmallPill("Close all", BarIcons.blindsClosed, big = true) { c.closeBlinds() }
+    val cur = c.blindOpenPct(i)
+    val moving = e[b.cover]?.state.let { it == "opening" || it == "closing" }
+    val stops = E.BLIND_STOPS
+    val at = cur?.let { c0 -> stops.minByOrNull { kotlin.math.abs(it - c0) }?.takeIf { kotlin.math.abs(it - c0) <= 12 } }
+    val chosen = (ui.blindTargets[i] ?: at)?.let { stops.indexOf(it) }?.takeIf { it >= 0 }
+    Box(Modifier.at(868, y - 8, 388, 32).clip(Round8).tap { c.selectBlind(i) }) {
+        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (knob) Box(Modifier.size(6.dp).clip(CircleShape).background(p.accent))
+            Eyebrow(b.name, color = if (knob) p.accent else null)
         }
-        E.BLINDS.forEachIndexed { i, b ->
-            val cur = c.blindOpenPct(i)
-            val target = ui.blindTargets[i]
-            val sel = knobOnBlinds && ui.selectedBlind == i
-            val moving = e[b.cover]?.state.let { it == "opening" || it == "closing" }
-            Row(
-                Modifier.weight(1f).fillMaxWidth().clip(Round12)
-                    .then(if (sel) Modifier.border(1.5.dp, p.accent.copy(alpha = 0.7f), Round12) else Modifier)
-                    .tap { c.selectBlind(i) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(Modifier.width(132.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(if (sel) p.accent else p.raised), contentAlignment = Alignment.Center) {
-                        BarIcons.blind[b.name]?.let { Icon(it, null, Modifier.size(18.dp), tint = if (sel) p.onAccent else p.mute) }
-                    }
-                    Column {
-                        Txt(b.name, T.label(21.sp, FontWeight.Bold), p.ink, minSize = 15.sp)
-                        Txt(when {
-                            moving -> "Moving"
-                            cur == null -> "Unavailable"
-                            sel -> "knob · ${stopLabel(cur)}"
-                            else -> stopLabel(cur)
-                        }, T.body(14.sp).copy(fontWeight = FontWeight.SemiBold), if (sel) p.accent else p.mute, minSize = 11.sp)
-                    }
-                }
-                val stops = E.BLIND_STOPS
-                val at = cur?.let { c0 -> stops.minByOrNull { kotlin.math.abs(it - c0) }?.takeIf { kotlin.math.abs(it - c0) <= 12 } }
-                Segmented(
-                    stops.map { stopShort(it) to null },
-                    (target ?: at)?.let { stops.indexOf(it) }?.takeIf { it >= 0 },
-                    Modifier.weight(1f).fillMaxHeight(),
-                    textSize = 19.sp,
-                ) { c.selectBlind(i); c.setBlind(i, stops[it]) }
-            }
-        }
+        val where = when { moving -> "Moving"; cur == null -> "Unavailable"; chosen == null -> "$cur%"; else -> null }
+        if (where != null) Txt(where, T.small(), p.mute, Modifier.align(Alignment.CenterEnd))
     }
+    Segmented(stops.map { stopShort(it) to null }, chosen, Modifier.at(868, y + 24, 388, 48), ground = true) { c.selectBlind(i); c.setBlind(i, stops[it]) }
 }
 
 private fun stopShort(openPct: Int): String = when (openPct) { 0 -> "Shut"; 100 -> "Open"; else -> "$openPct" }
-
-/** A small rounded action (Open all, Library, Search): icon + label on `raised`. */
-@Composable
-fun SmallPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, modifier: Modifier = Modifier, big: Boolean = false, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Row(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(50)).background(p.raised).tap(onClick = onClick)
-            .padding(horizontal = if (big) 18.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (big) 8.dp else 6.dp),
-    ) {
-        if (icon != null) Icon(icon, null, Modifier.size(if (big) 20.dp else 15.dp), tint = if (big) p.ink else p.mute)
-        Txt(label, T.label(if (big) 16.sp else 13.sp, FontWeight.Bold), p.ink)
-    }
-}
 
 // ---- Lights --------------------------------------------------------------------------------
 
@@ -410,7 +265,7 @@ fun SmallPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVect
  * "Bae" scene doesn't vanish into the sea glass ground) and into the ground at Night.
  */
 internal fun sceneTint(col: Color, p: Palette): Color =
-    if (p.night) androidx.compose.ui.graphics.lerp(p.bg, col, 0.30f) else androidx.compose.ui.graphics.lerp(p.surface, col, 0.40f)
+    if (p.night) androidx.compose.ui.graphics.lerp(p.bg, col, 0.26f) else androidx.compose.ui.graphics.lerp(p.surface, col, 0.34f)
 
 internal fun sceneDotColor(name: String, fallback: Color): Color = when (name.lowercase()) {
     "bae" -> Color(0xFF8CBDB5)
@@ -424,157 +279,182 @@ internal fun sceneDotColor(name: String, fallback: Color): Color = when (name.lo
 }
 
 /**
- * Lights, full width (v1.2.0): one row of lamp tiles (tap = on/off, hold = the light popup),
- * All off at the end, and the scenes as Astrion pills under a SCENES eyebrow.
+ * Lights: the Club on the left, scenes over its lamps with Club off last, and the other rooms in a
+ * panel. Tap = on/off, hold = the light on its own; Bedroom, Bathroom and Office turn off what's on there.
  */
 @Composable
 fun LightsPage(e: EntityMap, ui: UiState, c: Controller) {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            E.LAMPS.forEachIndexed { i, l ->
-                val st = e[l.light]
-                val on = st?.isOn == true
-                val pct = st?.attrDouble("brightness")?.let { (it * 100 / 255).roundToInt() }
-                Chip(
-                    l.name,
-                    Modifier.weight(1f).fillMaxHeight(),
-                    sub = when { st == null || st.isUnavailable -> "Unavailable"; on -> pct?.let { "$it%" } ?: "On"; else -> "Off" },
-                    look = if (on) ChipLook.LIT else ChipLook.PLAIN,
-                    titleSize = 18,
-                    icon = BarIcons.lamp[l.name],
-                    onLongClick = { c.openLight(i) },
-                ) { c.toggleLamp(i) }
-            }
-            Chip("All off", Modifier.weight(1f).fillMaxHeight(), look = ChipLook.WARN, titleSize = 18, icon = BarIcons.allOff, sub = "Club") { c.lightsOff() }
-        }
-        Column(Modifier.height(78.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Eyebrow("Scenes · hold a light for brightness and colour")
-            // Content-width pills from the left (Bae: "they don't need to fill the row").
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Scenes are not cards (Bae, 2026-12-18): the phone widget's lights pill instead, a
-                // fully round pill tinted with the scene's own colour and a solid disc of it, so the
-                // row reads as colours to pick, not more lamps.
-                E.SCENES.forEachIndexed { i, s ->
-                    val col = sceneDotColor(s.name, p.accent)
-                    Row(
-                        Modifier.fillMaxHeight()
-                            .clip(RoundedCornerShape(50))
-                            .background(sceneTint(col, p))
-                            .tap { c.scene(i) }
-                            .padding(start = 7.dp, end = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(Modifier.size(30.dp).clip(CircleShape).background(col))
-                        Txt(s.name, T.label(17.sp, FontWeight.Bold), p.ink, minSize = 12.sp)
-                    }
-                }
+    Eyebrow("Scenes", Modifier.at(24, 92))
+    Row(Modifier.at(120, 76, 700, 48), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        E.SCENES.forEachIndexed { i, s ->
+            val tone = sceneDotColor(s.name, p.accent)
+            Row(
+                Modifier.fillMaxHeight().clip(RoundPill).background(sceneTint(tone, p)).tap { c.scene(i) }.padding(start = 18.dp, end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.size(16.dp).clip(CircleShape).background(tone))
+                Txt(s.name, T.name(), p.ink)
             }
         }
     }
+    for (i in 0 until E.CLUB_LAMPS) LampKey(i, e, c, Modifier.at(col(i), 140, 100, 128))
+    DiscKey("Club off", BarIcons.power, null, Modifier.at(col(6), 140, 100, 128), ground = p.grey, strong = true) { c.lightsOff() }
+
+    Plate(Modifier.at(852, 76, 548, 192))
+    Eyebrow("Rooms", Modifier.at(868, 92))
+    Row(Modifier.at(868, 124, 516, 128), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val m = Modifier.weight(1f).fillMaxHeight()
+        for (i in E.CLUB_LAMPS until E.LAMPS.size) LampKey(i, e, c, m)
+        E.LIGHT_AREAS.forEachIndexed { i, a ->
+            DiscKey(a.name, BarIcons.area[a.name], if (a.lights.any { e[it]?.isOn == true }) p.lightOn else null, m,
+                gone = a.lights.all { e[it]?.isUnavailable != false }) { c.areaLightsOff(i) }
+        }
+    }
+}
+
+@Composable
+private fun LampKey(i: Int, e: EntityMap, c: Controller, modifier: Modifier) {
+    val p = LocalPalette.current
+    val l = E.LAMPS[i]
+    val st = e[l.light]
+    DiscKey(
+        l.name, BarIcons.lamp[l.name],
+        if (st?.isOn == true) litColor(st.attrDoubleList("hs_color").orEmpty(), p.lightOn) else null,
+        modifier,
+        ground = if (i < E.CLUB_LAMPS) p.raised else null,
+        gone = st == null || st.isUnavailable,
+        onLongClick = { c.openLight(i) },
+    ) { c.toggleLamp(i) }
+}
+
+/**
+ * What colour a lit lamp's icon takes: the lamp's own when it is clearly a colour, the house
+ * yellow for whites and anything between orange and yellow (no orange in Sea glass).
+ */
+internal fun litColor(hs: List<Double>, yellow: Color): Color {
+    val (h, sat) = if (hs.size >= 2) hs[0] to hs[1] else return yellow
+    return if (sat < 30 || h in 8.0..65.0) yellow else Color.hsv((h % 360).toFloat(), 0.62f, 0.96f)
 }
 
 // ---- TV ------------------------------------------------------------------------------------
 
 /**
- * TV, full width (v1.2.0, Bae): the TV buttons as small tiles in a block on the left, and the
- * rest of the page is Plex: On Deck posters (tap one to play it on the TV), or the full Plex
- * browser once opened (Library, Search, or the Plex button's hold).
+ * TV: the two Serifs, the speaker and the apps on the left, Plex in its panel. Opening the Plex
+ * browser swaps the left side for its controls, so the posters never move or shrink.
  */
 @Composable
-fun TvPage(e: EntityMap, ui: UiState, c: Controller, settings: Settings = Settings()) {
+fun TvPage(e: EntityMap, ui: UiState, c: Controller, @Suppress("UNUSED_PARAMETER") settings: Settings = Settings()) {
     val px = c.plex
     val ps = px?.state?.collectAsState()?.value
-    val tvOn = e[E.TV]?.state.let { it != null && it != "off" && it != "unavailable" && it != "standby" }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        TvButtons(tvOn, settings, px != null, c, if (px != null) Modifier.width(330.dp).fillMaxHeight() else Modifier.fillMaxSize())
-        if (px != null && ps != null) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (ps.open && ui.pickIndex == null) PlexPanel(px, ps, c) else PlexPreview(px, ps, c)
-            }
-        }
+    val browsing = px != null && ps != null && ps.open && ui.pickIndex == null
+    if (!browsing) TvButtons(e, px != null, c)
+    if (px != null && ps != null) {
+        Plate(Modifier.at(452, 76, 948, 192))
+        if (browsing) PlexPanel(px, ps, c) else PlexPreview(px, ps, c)
     }
 }
 
-@Composable
-private fun TvButtons(tvOn: Boolean, settings: Settings, plex: Boolean, c: Controller, modifier: Modifier) {
-    val rows = E.TV_GRID.chunked(2)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Gap)) {
-        rows.forEach { row ->
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                row.forEach { name ->
-                    if (name == "TV sound") {
-                        SmallTile("TV sound", BarIcons.tvSound, Modifier.weight(1f).fillMaxHeight(), sub = "Sonos to TV") { c.sonosTvUngroup() }
-                        return@forEach
-                    }
-                    val a = E.TV_ACTIONS.first { it.name == name }
-                    val isTvOn = a.button == E.TV_ON
-                    val isPlex = a.name == "Plex"
-                    SmallTile(
-                        a.name,
-                        BarIcons.tv[a.name],
-                        Modifier.weight(1f).fillMaxHeight(),
-                        sub = when {
-                            isTvOn -> if (tvOn) "On · knob ${settings.tvVolumeTarget.short}" else "Off"
-                            isPlex && plex -> "Hold: library"
-                            else -> null
-                        },
-                        look = when {
-                            isTvOn && tvOn -> ChipLook.SELECTED
-                            a.name == "TV off" -> ChipLook.OFF
-                            else -> ChipLook.PLAIN
-                        },
-                        onLongClick = if (isPlex && plex) ({ c.openPlex() }) else null,
-                    ) { c.tvPress(a.button, a.name) }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
+/** The Astrion remote's coloured key for each app, so the two match (blue, red and yellow, 2026-12-18). */
+private val remoteKey = mapOf("ABC" to Color(0xFF3D7BE0), "BBC" to Color(0xFFD93A4A), "Plex" to Color(0xFFF2C744))
 
-/** A compact tile: icon disc and name side by side, an optional second line. */
+/** Lit = on. The pictures are the real things: Samsung's Serif twice (the bedroom's is smaller) and a Sonos. */
 @Composable
-fun SmallTile(
-    title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector?,
-    modifier: Modifier,
-    sub: String? = null,
-    look: ChipLook = ChipLook.PLAIN,
-    onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit,
-) {
+private fun TvButtons(e: EntityMap, plex: Boolean, c: Controller) {
     val p = LocalPalette.current
-    val (bg, fg, subFg) = chipColors(look, p)
-    val disc = when (look) {
-        ChipLook.SELECTED, ChipLook.ACCENT -> p.onSelected.copy(alpha = 0.18f)
-        ChipLook.OFF -> p.blush
-        ChipLook.LIT -> p.lightOn
-        else -> p.raised
-    }
-    val discFg = when (look) {
-        ChipLook.SELECTED, ChipLook.ACCENT -> p.onSelected
-        ChipLook.OFF -> p.onBlush
-        ChipLook.LIT -> p.onLightOn
-        else -> p.mute
-    }
-    Row(
-        modifier.clip(Round12).background(bg).tapOrHold(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (icon != null) Box(Modifier.size(32.dp).clip(CircleShape).background(disc), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(18.dp), tint = discFg)
-        }
-        Column(Modifier.weight(1f)) {
-            Txt(title, T.label(16.sp, FontWeight.Bold), fg, minSize = 12.sp)
-            if (sub != null) Txt(sub, T.body(14.sp).copy(fontWeight = FontWeight.SemiBold), subFg, minSize = 11.sp)
-        }
+    val club = E.clubTvOn(e)
+    val bed = E.bedTvOn(e)
+    val sound = isTvAudioInput(E.shownPlayer(e))
+    TvThing("Club TV", 24, club, gone = e[E.TV]?.isUnavailable != false, { drawSerif(112.dp.toPx(), club, p) }) { c.toggleClubTv() }
+    TvThing("Bed TV", 166, bed, gone = E.BED_TV.all { e[it]?.isUnavailable != false }, { drawSerif(92.dp.toPx(), bed, p) }) { c.toggleBedTv() }
+    TvThing("TV sound", 308, sound, gone = false, { drawSonos(sound, p) }) { c.sonosTvUngroup() }
+    listOf("ABC", "BBC", "Plex").forEachIndexed { i, name ->
+        val key = remoteKey.getValue(name)
+        Box(
+            Modifier.at(24 + 142 * i, 204, 112, 48).clip(Round12).border(1.dp, p.ink.copy(alpha = if (p.night) 0.16f else 0.22f), Round12)
+                .tapOrHold(onClick = { c.tvPress(E.TV_ACTIONS.first { it.name == name }.button, name) }, onLongClick = if (plex && name == "Plex") ({ c.openPlex() }) else null)
+                .drawBehind { val w = 4.dp.toPx(); drawRect(key, Offset(0f, size.height - w), Size(size.width, w)) }
+                .padding(bottom = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) { Txt(name, T.cover().copy(fontSize = 20.sp, lineHeight = 26.sp), p.ink) }
     }
 }
 
-// ---- BÆO HUB (Home controls + LineOS escape hatch) -----------------------------------------
+/** A drawing standing on the line y 162, with its name under it. The whole column is the target. */
+@Composable
+private fun TvThing(name: String, x: Int, on: Boolean, gone: Boolean, draw: DrawScope.() -> Unit, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.at(x - 4, 80, 120, 112).clip(Round12).tap(onClick = onClick)) {
+        Canvas(Modifier.at(4, 4, 112, 78)) { draw() }
+        Txt(name, T.name(), if (on && !gone) p.ink else p.mute, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
+    }
+}
+
+/**
+ * Samsung's Serif from the front: the frame is a capital I, so its top and bottom edges flare out
+ * past the sides like a serif, and it stands on slim splayed legs. [w] = its width.
+ */
+private fun DrawScope.drawSerif(w: Float, on: Boolean, p: Palette) {
+    val u = w / 112f
+    val h = 62f * u; val leg = 13f * u
+    val x0 = (size.width - w) / 2; val y0 = size.height - leg - h
+    val shell = if (on) (if (p.night) Color(0xFFD9E2DE) else Color.White) else (if (p.night) Color(0xFF7F8C8B) else Color(0xFFF1F5F3))
+    val edge = if (p.night) Color(0xFF12181A) else Color(0xFF33444A)
+    // Legs first, so the frame sits on them.
+    for (s in listOf(-1, 1)) {
+        val lx = size.width / 2 + s * w * 0.33f
+        drawLine(if (p.night) shell else edge, Offset(lx, y0 + h - 1), Offset(lx + s * 5f * u, size.height - 1.5f * u), 2.4f * u, StrokeCap.Round)
+    }
+    val inset = 4.5f * u; val cap = 2.6f * u; val flare = 9f * u
+    val l = x0; val r = x0 + w; val t = y0; val b = y0 + h
+    val frame = Path().apply {
+        moveTo(l, t); lineTo(r, t); lineTo(r, t + cap)
+        quadraticTo(r - inset, t + cap, r - inset, t + cap + flare)
+        lineTo(r - inset, b - cap - flare)
+        quadraticTo(r - inset, b - cap, r, b - cap)
+        lineTo(r, b); lineTo(l, b); lineTo(l, b - cap)
+        quadraticTo(l + inset, b - cap, l + inset, b - cap - flare)
+        lineTo(l + inset, t + cap + flare)
+        quadraticTo(l + inset, t + cap, l, t + cap)
+        close()
+    }
+    drawPath(frame, shell)
+    if (!p.night) drawPath(frame, edge.copy(alpha = 0.55f), style = Stroke(1f))
+    val m = 4.5f * u
+    val scr = Rect(l + inset + m, t + cap + m, r - inset - m, b - cap - m)
+    if (on) drawRoundRect(Brush.linearGradient(listOf(Color(0xFFA9D3CB), Color(0xFF4F8279)), scr.topLeft, scr.bottomRight), scr.topLeft, scr.size, CornerRadius(1.5f * u))
+    else drawRoundRect(Color(0xFF14181B), scr.topLeft, scr.size, CornerRadius(1.5f * u))
+}
+
+/** A Sonos One: a soft-cornered box, fine grille all the way round, touch controls and a light on top. */
+private fun DrawScope.drawSonos(on: Boolean, p: Palette) {
+    val u = 1.dp.toPx()
+    val w = 48 * u; val h = 70 * u
+    val l = (size.width - w) / 2; val t = size.height - h
+    val shell = if (on) (if (p.night) Color(0xFFD9E2DE) else Color.White) else (if (p.night) Color(0xFF7F8C8B) else Color(0xFFF1F5F3))
+    val dark = Color(0xFF14181B)
+    drawRoundRect(shell, Offset(l, t), Size(w, h), CornerRadius(9 * u))
+    if (!p.night) drawRoundRect(Color(0xFF33444A).copy(alpha = 0.55f), Offset(l, t), Size(w, h), CornerRadius(9 * u), style = Stroke(1f))
+    // The seam under the touch panel, its three controls, and the light.
+    drawLine(dark.copy(alpha = 0.30f), Offset(l + 1, t + 11 * u), Offset(l + w - 1, t + 11 * u), 1f)
+    for (k in -1..1) drawCircle(dark.copy(alpha = 0.55f), (if (k == 0) 1.6f else 1.1f) * u, Offset(size.width / 2 + k * 8 * u, t + 5.5f * u))
+    // The grille: even rows of pinholes, with the name plate left clear.
+    val pitch = 3.2f * u
+    var y = t + 15.5f * u
+    while (y < t + h - 5 * u) {
+        var x = l + 5.2f * u
+        while (x <= l + w - 5 * u) {
+            val plate = y > t + 35 * u && y < t + 43 * u && x > l + 13 * u && x < l + w - 13 * u
+            if (!plate) drawCircle(dark.copy(alpha = 0.42f), 0.85f * u, Offset(x, y))
+            x += pitch
+        }
+        y += pitch
+    }
+    drawRoundRect(if (on) Color(0xFF1F4F48) else dark.copy(alpha = 0.7f), Offset(size.width / 2 - 8 * u, t + 38 * u), Size(16 * u, 2.4f * u), CornerRadius(1.2f * u))
+}
+
+// ---- BÆOHUB (the house's odds and ends + LineOS) -------------------------------------------
 
 /** Installed-app lookup and launch, behind an interface so screenshots can fake it. */
 interface AppsGateway {
@@ -583,6 +463,7 @@ interface AppsGateway {
     fun launch(t: AppTile): Boolean
 }
 
+/** BÆOHUB: the front door in a panel, then the two house settings and the way out to LineOS. */
 @Composable
 fun AppsPage(
     e: EntityMap,
@@ -592,60 +473,35 @@ fun AppsPage(
     dayMode: Boolean = true,
     onDayMode: (Boolean) -> Unit = {},
 ) {
+    val p = LocalPalette.current
     val lock = e[E.LOCK]?.state
-    val auto = e[E.AUTOMATIONS]?.isOn == true
-    val lockTitle = when (lock) {
-        "unlocked" -> "Unlocked"
-        "jammed" -> "Jammed"
-        "locked" -> "Locked"
-        null -> "Lock"
-        else -> lock.replaceFirstChar { it.uppercase() }
+    val open = lock == "unlocked" || lock == "jammed"
+    Plate(Modifier.at(24, 76, 396, 192))
+    Eyebrow("Front door", Modifier.at(40, 92))
+    Row(Modifier.at(40, 116, 364, 48), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        BarIcon(if (open) BarIcons.unlock else BarIcons.lock, 24, if (open) p.rose else p.accent)
+        Txt(lock?.replaceFirstChar { it.uppercase() } ?: "Not known", T.title(), if (open) p.rose else p.ink)
     }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        Chip(
-            lockTitle,
-            Modifier.weight(1f).fillMaxHeight(),
-            sub = if (lock == "unlocked" || lock == "jammed") "Tap to lock door" else "Front door",
-            look = if (lock == "unlocked" || lock == "jammed") ChipLook.WARN else ChipLook.PLAIN,
-            icon = BarIcons.lock,
-        ) { c.lockDoor() }
-        HoldButton(
-            "Unlock",
-            "hold 1.5 s · front door",
-            E.UNLOCK_HOLD_MS,
-            Modifier.weight(1f).fillMaxHeight(),
-            icon = BarIcons.unlock,
-        ) { c.unlockDoorFromScreenHold() }
-        Chip(
-            "Auto lights",
-            Modifier.weight(1f).fillMaxHeight(),
-            sub = if (auto) "On" else "Paused",
-            look = if (auto) ChipLook.SELECTED else ChipLook.PLAIN,
-            icon = BarIcons.automations,
-        ) { c.toggleAutomations() }
-        // Day mode (Bae, 2026-12-18): on = Day colours by day, Night after dark (baeo_night);
-        // off = Night colours all the time. Same setting as Settings > Bar & Display, kept in prefs.
-        Chip(
-            "Day mode",
-            Modifier.weight(1f).fillMaxHeight(),
-            sub = if (dayMode) "On · Night after dark" else "Off · Night all day",
-            look = if (dayMode) ChipLook.SELECTED else ChipLook.PLAIN,
-            icon = if (dayMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-        ) {
-            c.touch()
-            onDayMode(!dayMode)
-            c.toast(if (dayMode) "Day mode off: Night colours all day" else "Day mode on")
-        }
-        Chip(
-            "LineOS",
-            Modifier.weight(1f).fillMaxHeight(),
-            sub = "Bar home",
-            look = ChipLook.PLAIN,
-            icon = Icons.Rounded.Home,
-        ) {
-            c.wake()
-            if (!gw.launch(AppTile("LineOS", "home"))) c.toast("Couldn't open LineOS")
-        }
+    if (open) Box(Modifier.at(40, 204, 140, 48).clip(Round12).background(p.blush).tap { c.lockDoor() }, contentAlignment = Alignment.Center) {
+        IconLabel("Lock", BarIcons.lock, fg = p.onBlush, chosen = true)
+    } else WellKey("Lock", BarIcons.lock, Modifier.at(40, 204, 140, 48)) { c.lockDoor() }
+    HoldArea(E.UNLOCK_HOLD_MS, onHeld = { c.unlockDoorFromScreenHold() }, modifier = Modifier.at(196, 204, 208, 48).well(p)) {
+        IconLabel("Hold to unlock", BarIcons.unlock, Modifier.align(Alignment.Center))
+    }
+
+    Eyebrow("Auto lights", Modifier.at(468, 92))
+    val auto = e[E.AUTOMATIONS]?.isOn == true
+    Segmented(listOf("On" to null, "Paused" to null), if (auto) 0 else 1, Modifier.at(468, 116, 328, 48), ground = true) { if ((it == 0) != auto) c.toggleAutomations() }
+    // Day and Night follows baeo_night; Night only pins Night. Same setting as Settings > Bar & Display.
+    Eyebrow("Colours", Modifier.at(468, 180))
+    Segmented(listOf("Day and Night" to null, "Night only" to null), if (dayMode) 0 else 1, Modifier.at(468, 204, 328, 48), ground = true) {
+        c.touch()
+        if ((it == 0) != dayMode) onDayMode(it == 0)
+    }
+    Eyebrow("Bar home", Modifier.at(868, 92))
+    WellKey("LineOS", BarIcons.home, Modifier.at(868, 116, 180, 48), ground = true) {
+        c.wake()
+        if (!gw.launch(AppTile("LineOS", "home"))) c.toast("Couldn't open LineOS")
     }
 }
 

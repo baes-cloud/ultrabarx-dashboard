@@ -239,7 +239,7 @@ object MixArt {
         "disco" -> R.drawable.mix_disco
         "house" -> R.drawable.mix_house
         "mos" -> R.drawable.mix_mos
-        "dj" -> R.drawable.mix_dj
+        "dj", "gay" -> R.drawable.mix_dj
         "trap" -> R.drawable.mix_trap
         else -> null
     }
